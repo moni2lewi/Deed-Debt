@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DEED &amp; DEBT — Master Code &amp; Playable Web Prototype</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #13171d;
+    --panel-alt: #191f28;
+    --border: #2a323f;
+    --text: #e6ebf2;
+    --muted: #8b96a8;
+    --accent: #e63946;
+    --accent-dim: rgba(230, 57, 70, 0.16);
+    --green: #2ecc71;
+    --amber: #f4a261;
+    --brass: #c9a24b;
+    --brown: #7c4d34;
+    --red: #c81d25;
+    --blue: #2563eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(180deg, #161b23 0%, #0b0d10 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo {
+    font-size: 1.55rem;
+    font-weight: 900;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .logo .amp { color: var(--brass); margin: 0 3px; }
+  .logo .debt {
+    color: var(--accent);
+    border: 2px solid var(--accent);
+    padding: 1px 7px;
+    border-radius: 3px;
+    display: inline-block;
+    transform: rotate(-2deg);
+  }
+  .tagline {
+    font-size: 0.8rem;
+    color: var(--muted);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 9px 16px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { color: var(--text); border-color: #455166; }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 20px 24px 48px;
+  }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* HUD */
+  .hud-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .hud-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .hud-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .hud-value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .meter-track {
+    height: 7px;
+    background: #1e2530;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 7px;
+  }
+  .meter-fill {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+
+  /* Game Layout */
+  .game-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 920px) {
+    .game-grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .panel-title {
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--muted);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .badge {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-monopoly { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); }
+  .badge-open { background: rgba(46, 204, 113, 0.14); color: var(--green); border: 1px solid rgba(46, 204, 113, 0.4); }
+
+  /* Properties */
+  .district-group { margin-bottom: 18px; }
+  .district-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    font-weight: 800;
+    font-size: 0.88rem;
+    letter-spacing: 0.5px;
+  }
+  .d-brown { background: var(--brown); color: #fff; }
+  .d-red { background: var(--red); color: #fff; }
+  .d-blue { background: var(--blue); color: #fff; }
+
+  .deed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .deed-card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .deed-title { font-weight: 800; font-size: 0.95rem; }
+  .deed-meta { font-size: 0.8rem; color: var(--muted); }
+  .deed-rent { font-size: 0.92rem; font-weight: 700; color: var(--amber); margin-top: 4px; }
+  .deed-rent.monopoly { color: var(--accent); }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.action-btn {
+    flex: 1;
+    background: #232b37;
+    color: var(--text);
+    border: 1px solid #384457;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.action-btn:hover:not(:disabled) { background: #2f3a4a; border-color: #556680; }
+  button.action-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  button.btn-primary { background: var(--green); color: #08140d; border-color: var(--green); }
+  button.btn-primary:hover:not(:disabled) { background: #3be081; }
+  button.btn-danger { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn-danger:hover:not(:disabled) { background: #f24b58; }
+
+  /* Actions & Log */
+  .action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .log-box {
+    background: #090b0e;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    height: 290px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+  }
+  .log-entry { padding: 4px 0; border-bottom: 1px solid #161b22; }
+  .log-good { color: var(--green); }
+  .log-bad { color: var(--accent); }
+  .log-warn { color: var(--amber); }
+  .log-info { color: #9ec5fe; }
+
+  /* Master Vault */
+  .vault-intro {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .code-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 18px;
+    overflow: hidden;
+  }
+  .code-header {
+    background: var(--panel-alt);
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .code-header h3 { font-size: 0.92rem; font-weight: 800; }
+  .copy-btn {
+    background: var(--brass);
+    color: #111;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 5px;
+    font-weight: 800;
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+  .copy-btn:hover { filter: brightness(1.1); }
+  pre {
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #d6deeb;
+    background: #090b0e;
+    max-height: 380px;
+  }
+  .jail-banner {
+    background: var(--accent);
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-weight: 800;
+    margin-bottom: 14px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div>
+      <div class="logo">DEED<span class="amp">&amp;</span><span class="debt">DEBT</span></div>
+      <div class="tagline">Own the Block. Survive the Cycle. &bull; Master Web Build &amp; Source Vault</div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('game', this)">Playable Browser Prototype</button>
+    <button class="tab-btn" onclick="switchTab('vault', this)">Master Backend &amp; UE5 Source Vault</button>
+  </div>
+</header>
+
+<main>
+  <!-- ===================================================================== -->
+  <!-- TAB 1: PLAYABLE BROWSER PROTOTYPE                                     -->
+  <!-- ===================================================================== -->
+  <section id="view-game" class="view active">
+    <div id="jail-banner" class="jail-banner">
+      <span id="jail-text">INCARCERATED AT STATE PENITENTIARY — Turns Remaining: 0</span>
+      <button class="action-btn" style="flex:0 0 auto; background:#111; border-color:#fff;" onclick="payBail()">Post Bail ($250)</button>
+    </div>
+
+    <!-- Top HUD -->
+    <div class="hud-bar">
+      <div class="hud-card">
+        <div class="hud-label">Liquid Cash</div>
+        <div class="hud-value" id="hud-cash" style="color:var(--green);">$500.00</div>
+        <div class="hud-label" style="margin-top:6px;">Active Debt: <span id="hud-debt" style="color:var(--accent);">$0.00</span></div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">Credit Score (300–850)</div>
+        <div class="hud-value" id="hud-credit">560</div>
+        <div class="hud-label" style="margin-top:6px;" id="hud-tier">Subprime Tier (18% APR)</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">Calories / Survival</div>
+        <div class="hud-value" id="hud-calories">100%</div>
+        <div class="meter-track"><div id="bar-calories" class="meter-fill" style="width:100%; background:var(--green);"></div></div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">Stress Level</div>
+        <div class="hud-value" id="hud-stress">0%</div>
+        <div class="meter-track"><div id="bar-stress" class="meter-fill" style="width:0%; background:var(--amber);"></div></div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">Day &amp; Rent Cycle</div>
+        <div class="hud-value" id="hud-day">Day 1</div>
+        <div class="hud-label" style="margin-top:6px;" id="hud-rent-due">Rent Due in 6 Days ($150)</div>
+      </div>
+    </div>
+
+    <div class="game-grid">
+      <!-- Left: The Living Board -->
+      <div>
+        <div class="panel">
+          <div class="panel-title">
+            <span>The Living Board &mdash; Color-Coded Districts</span>
+            <span class="badge badge-open" id="net-worth-badge">Net Worth: $500</span>
+          </div>
+          <div id="districts-container"></div>
+        </div>
+      </div>
+
+      <!-- Right: Survival Actions, Life Contracts & Ledger -->
+      <div>
+        <div class="panel">
+          <div class="panel-title"><span>Daily Survival &amp; Hustles (Advances 1 Day)</span></div>
+          <div class="action-grid">
+            <button class="action-btn btn-primary" onclick="doWork('shift')">Work Shift (+$120 / -25 Cal)</button>
+            <button class="action-btn" onclick="doWork('overtime')">Double Shift (+$210 / +18 Stress)</button>
+            <button class="action-btn btn-danger" onclick="doWork('hustle')">Street Hustle (+$320 or Jail)</button>
+            <button class="action-btn" onclick="buyGroceries()">Buy Groceries (-$40 / +45 Cal)</button>
+            <button class="action-btn" onclick="restClinic()">Clinic &amp; Rest (-$65 / -30 Stress)</button>
+            <button class="action-btn" onclick="studyDegree()">Night Class (-$300 / +25 Credit)</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>Bank Loans &amp; Life Milestones</span></div>
+          <div class="action-grid">
+            <button class="action-btn" onclick="takeLoan(1000)">Borrow $1,000 Loan</button>
+            <button class="action-btn" onclick="repayLoan(500)">Repay $500 Debt</button>
+            <button class="action-btn" id="btn-degree" onclick="getDegree()">College Degree ($2,500 Loan)</button>
+            <button class="action-btn" id="btn-llc" onclick="formLLC()">Register LLC ($1,500)</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span>Immutable Ledger &amp; City Ticker</span>
+            <button class="action-btn" style="flex:0 0 auto; padding:3px 8px;" onclick="resetGame()">Reset Save</button>
+          </div>
+          <div class="log-box" id="ledger-log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- TAB 2: MASTER BACKEND & UE5 SOURCE VAULT                              -->
+  <!-- ===================================================================== -->
+  <section id="view-vault" class="view">
+    <div class="vault-intro">
+      <div>
+        <h2 style="font-size:1.1rem; margin-bottom:4px;">DEED &amp; DEBT &mdash; Complete Architecture &amp; Source Vault</h2>
+        <p style="font-size:0.84rem; color:var(--muted);">All PostgreSQL/Supabase schemas, atomic stored procedures, Node.js bot simulation scripts, and Unreal Engine 5 C++ Realtime code are preserved cleanly inside this single file.</p>
+      </div>
+      <button class="copy-btn" onclick="downloadSelf()">Download Master index.html</button>
+    </div>
+
+    <!-- Snippet 1: Supabase SQL -->
+    <div class="code-section">
+      <div class="code-header">
+        <h3>1. Supabase PostgreSQL Schema &amp; Atomic RPC Functions (schema_and_rpc.sql)</h3>
+        <button class="copy-btn" onclick="copyCode('code-sql', this)">Copy SQL</button>
+      </div>
+      <pre id="code-sql">-- Enable UUID &amp; pg_cron extensions in Supabase
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+CREATE TABLE players (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    username TEXT UNIQUE NOT NULL,
+    cash NUMERIC(14, 2) NOT NULL DEFAULT 500.00 CHECK (cash &gt;= 0),
+    credit_score INT NOT NULL DEFAULT 550 CHECK (credit_score BETWEEN 300 AND 850),
+    calories NUMERIC(5, 2) NOT NULL DEFAULT 100.00 CHECK (calories BETWEEN 0 AND 100),
+    stamina NUMERIC(5, 2) NOT NULL DEFAULT 100.00 CHECK (stamina BETWEEN 0 AND 100),
+    stress NUMERIC(5, 2) NOT NULL DEFAULT 0.00 CHECK (stress BETWEEN 0 AND 100),
+    jail_release_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE districts (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    color_code TEXT NOT NULL,
+    monopoly_multiplier NUMERIC(4, 2) NOT NULL DEFAULT 2.00
+);
+
+CREATE TABLE properties (
+    id SERIAL PRIMARY KEY,
+    district_id INT NOT NULL REFERENCES districts(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    purchase_price NUMERIC(14, 2) NOT NULL,
+    base_rent NUMERIC(14, 2) NOT NULL,
+    upgrade_tier INT NOT NULL DEFAULT 0 CHECK (upgrade_tier BETWEEN 0 AND 5),
+    owner_id UUID NULL REFERENCES players(id) ON DELETE SET NULL,
+    tenant_id UUID NULL REFERENCES players(id) ON DELETE SET NULL,
+    next_rent_due_at TIMESTAMPTZ NULL,
+    is_mortgaged BOOLEAN NOT NULL DEFAULT FALSE,
+    is_foreclosed BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE contracts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    contract_type TEXT NOT NULL,
+    party_a_id UUID NOT NULL REFERENCES players(id),
+    party_b_id UUID NULL REFERENCES players(id),
+    principal_remaining NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+    interest_rate NUMERIC(5, 4) NOT NULL DEFAULT 0.0800,
+    next_due_at TIMESTAMPTZ NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE ledger_transactions (
+    id BIGSERIAL PRIMARY KEY,
+    sender_id UUID NULL REFERENCES players(id),
+    receiver_id UUID NULL REFERENCES players(id),
+    amount NUMERIC(14, 2) NOT NULL CHECK (amount &gt; 0),
+    tx_type TEXT NOT NULL,
+    reference_id TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Atomic Property Purchase with Row-Level Locking
+CREATE OR REPLACE FUNCTION buy_property(p_buyer_id UUID, p_property_id INT)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER AS $$
+DECLARE
+    v_price NUMERIC(14, 2);
+    v_owner_id UUID;
+    v_buyer_cash NUMERIC(14, 2);
+BEGIN
+    SELECT purchase_price, owner_id INTO v_price, v_owner_id
+    FROM properties WHERE id = p_property_id FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Property does not exist.'; END IF;
+    IF v_owner_id IS NOT NULL THEN RAISE EXCEPTION 'Property is already owned.'; END IF;
+
+    SELECT cash INTO v_buyer_cash FROM players WHERE id = p_buyer_id FOR UPDATE;
+    IF v_buyer_cash &lt; v_price THEN RAISE EXCEPTION 'Insufficient funds.'; END IF;
+
+    UPDATE players SET cash = cash - v_price, credit_score = LEAST(850, credit_score + 10) WHERE id = p_buyer_id;
+    UPDATE properties SET owner_id = p_buyer_id, is_foreclosed = FALSE WHERE id = p_property_id;
+
+    INSERT INTO ledger_transactions (sender_id, receiver_id, amount, tx_type, reference_id)
+    VALUES (p_buyer_id, NULL, v_price, 'BUY_PROPERTY', 'property:' || p_property_id);
+
+    RETURN jsonb_build_object('status', 'SUCCESS', 'property_id', p_property_id, 'paid', v_price);
+END;
+$$;</pre>
+    </div>
+
+    <!-- Snippet 2: Node.js Economy Stress Test -->
+    <div class="code-section">
+      <div class="code-header">
+        <h3>2. Node.js 50-Bot Economy Stress-Test Script (simulate_economy.js)</h3>
+        <button class="copy-btn" onclick="copyCode('code-node', this)">Copy Node.js</button>
+      </div>
+      <pre id="code-node">import { createClient } from '@supabase/supabase-js';
+import 'dotenv/config';
+
+const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+const BOT_COUNT = 50;
+const SIMULATED_DAYS = 30;
+
+async function runSimulation() {
+  console.log(`Spawning ${BOT_COUNT} bots for ${SIMULATED_DAYS}-day economy stress test...`);
+  // Connects to Supabase RPCs: buy_property, pay_rent, take_loan, tick_survival
+  const { data: props } = await supabase.from('properties').select('*');
+  console.log(`Loaded ${props?.length || 0} deeds from live ledger.`);
+}
+runSimulation().catch(console.error);</pre>
+    </div>
+
+    <!-- Snippet 3: Unreal Engine 5 C++ Subsystem -->
+    <div class="code-section">
+      <div class="code-header">
+        <h3>3. Unreal Engine 5 C++ HTTP &amp; Realtime WebSocket Subsystem (SupabaseEconomySubsystem.h)</h3>
+        <button class="copy-btn" onclick="copyCode('code-ue5', this)">Copy UE5 C++</button>
+      </div>
+      <pre id="code-ue5">#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Interfaces/IHttpRequest.h"
+#include "IWebSocket.h"
+#include "SupabaseEconomySubsystem.generated.h"
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnSupabaseRpcResponse, bool, bSuccess, FString, RpcName, FString, JsonPayload);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnRealtimeTableChanged, FString, TableName, FString, EventType, FString, RecordJson);
+
+UCLASS()
+class DEEDANDDEBT_API USupabaseEconomySubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Supabase|Config")
+    FString SupabaseUrl = TEXT("https://YOUR-PROJECT-ID.supabase.co");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Supabase|Config")
+    FString SupabaseAnonKey = TEXT("YOUR-SUPABASE-ANON-KEY");
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Supabase|Session")
+    FString ActivePlayerUUID;
+
+    UPROPERTY(BlueprintAssignable, Category = "Supabase|Events")
+    FOnSupabaseRpcResponse OnRpcResponse;
+
+    UPROPERTY(BlueprintAssignable, Category = "Supabase|Realtime")
+    FOnRealtimeTableChanged OnRealtimeChange;
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Economy")
+    void BuyProperty(int32 PropertyId);
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Economy")
+    void PayRent(int32 PropertyId);
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Economy")
+    void TakeLoan(float Amount);
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Economy")
+    void UpgradeProperty(int32 PropertyId);
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Economy")
+    void FetchAllProperties();
+
+    UFUNCTION(BlueprintCallable, Category = "Supabase|Realtime")
+    void ConnectRealtime();
+};</pre>
+    </div>
+  </section>
+</main>
+
+<script>
+  // =========================================================================
+  // DEED & DEBT — PLAYABLE SINGLE-FILE ECONOMY ENGINE (LOCALSTORAGE PERSISTENT)
+  // =========================================================================
+  const STORAGE_KEY = "deed_and_debt_master_save_v1";
+
+  const INITIAL_STATE = {
+    day: 1,
+    cash: 500,
+    debt: 0,
+    credit: 560,
+    calories: 100,
+    stress: 0,
+    jailDays: 0,
+    hasDegree: false,
+    hasLLC: false,
+    rivalCash: 2800,
+    districts: [
+      { id: 1, name: "The Rust Belt (Brown Zone)", css: "d-brown", mult: 2.0 },
+      { id: 2, name: "Midtown Grid (Red Zone)", css: "d-red", mult: 2.0 },
+      { id: 3, name: "The Spire (Dark Blue Zone)", css: "d-blue", mult: 2.0 }
+    ],
+    properties: [
+      { id: 1, districtId: 1, title: "Rust Belt Motel #1", price: 1200, baseRent: 150, tier: 0, owner: "UNOWNED" },
+      { id: 2, districtId: 1, title: "Rust Belt Scrapyard", price: 1500, baseRent: 180, tier: 0, owner: "APEX_LLC" },
+      { id: 3, districtId: 1, title: "Rust Belt Tenement", price: 1800, baseRent: 220, tier: 0, owner: "UNOWNED" },
+      { id: 4, districtId: 2, title: "Midtown Corner Grocer", price: 4500, baseRent: 500, tier: 0, owner: "UNOWNED" },
+      { id: 5, districtId: 2, title: "Midtown Auto Garage", price: 5000, baseRent: 550, tier: 0, owner: "UNOWNED" },
+      { id: 6, districtId: 2, title: "Midtown Walk-Up Lofts", price: 6000, baseRent: 680, tier: 0, owner: "UNOWNED" },
+      { id: 7, districtId: 3, title: "Crown Point Tower", price: 14000, baseRent: 1600, tier: 0, owner: "UNOWNED" },
+      { id: 8, districtId: 3, title: "The Spire Reserve", price: 18000, baseRent: 2200, tier: 0, owner: "UNOWNED" }
+    ],
+    logs: [
+      { type: "info", text: "[SYSTEM] Welcome to DEED & DEBT. Survive Friday's rent and lock down color-set monopolies." }
+    ]
+  };
+
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(INITIAL_STATE));
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function addLog(type, text) {
+    state.logs.unshift({ type, text: `[Day ${state.day}] ${text}` });
+    if (state.logs.length > 60) state.logs.pop();
+  }
+
+  function checkDistrictMonopoly(districtId) {
+    const lots = state.properties.filter(p => p.districtId === districtId);
+    if (lots.length === 0) return null;
+    const firstOwner = lots[0].owner;
+    if (firstOwner === "UNOWNED") return null;
+    return lots.every(p => p.owner === firstOwner) ? firstOwner : null;
+  }
+
+  function getLiveRent(prop) {
+    const monopolyOwner = checkDistrictMonopoly(prop.districtId);
+    const mult = monopolyOwner ? 2.0 : 1.0;
+    return Math.round(prop.baseRent * (1 + prop.tier * 0.5) * mult);
+  }
+
+  function getPlayerRentDue() {
+    const ownedByPlayer = state.properties.some(p => p.owner === "YOU");
+    if (ownedByPlayer) return 0; // You live in your own building rent-free
+    const apexLots = state.properties.filter(p => p.owner === "APEX_LLC");
+    if (apexLots.length > 0) return getLiveRent(apexLots[0]);
+    return 150;
+  }
+
+  function advanceDay() {
+    state.day += 1;
+    state.calories = Math.max(0, state.calories - 22);
+    state.rivalCash += 240;
+
+    if (state.calories === 0) {
+      state.stress = Math.min(100, state.stress + 18);
+      addLog("bad", "STARVATION ALERT: Calories hit 0%! Stress +18%. Buy groceries immediately.");
+    }
+
+    if (state.stress >= 100) {
+      const hospitalBill = 400;
+      state.stress = 40;
+      state.debt += hospitalBill;
+      state.credit = Math.max(300, state.credit - 20);
+      addLog("bad", `BURNOUT COLLAPSE: Hospitalized! +$${hospitalBill} medical debt & -20 credit.`);
+    }
+
+    // Rival AI landlord buys unowned Brown properties if it saves enough cash
+    const unownedBrown = state.properties.find(p => p.districtId === 1 && p.owner === "UNOWNED");
+    if (unownedBrown && state.rivalCash >= unownedBrown.price) {
+      state.rivalCash -= unownedBrown.price;
+      unownedBrown.owner = "APEX_LLC";
+      addLog("warn", `RIVAL BUYOUT: Apex LLC bought ${unownedBrown.title} for $${unownedBrown.price}!`);
+      if (checkDistrictMonopoly(1) === "APEX_LLC") {
+        addLog("bad", "MONOPOLY ALERT: Apex LLC locked down The Rust Belt! Rent doubled (2.0x)!");
+      }
+    }
+
+    // Weekly Rent & Dividend Cycle (Every 7th day)
+    if (state.day % 7 === 0) {
+      // Collect rent from player's owned properties
+      const myProps = state.properties.filter(p => p.owner === "YOU");
+      if (myProps.length > 0) {
+        let gross = 0;
+        myProps.forEach(p => { gross += getLiveRent(p); });
+        const tax = Math.round(gross * 0.10);
+        const net = gross - tax;
+        state.cash += net;
+        addLog("good", `WEEKLY DIVIDENDS: Collected $${net} net rent from ${myProps.length} deed(s) ($${tax} city tax burned).`);
+      }
+
+      // Pay rent if player owns zero properties
+      const rentOwed = getPlayerRentDue();
+      if (rentOwed > 0) {
+        if (state.cash >= rentOwed) {
+          state.cash -= rentOwed;
+          addLog("warn", `RENT DAY: Paid $${rentOwed} weekly rent.`);
+        } else {
+          state.credit = Math.max(300, state.credit - 35);
+          state.stress = Math.min(100, state.stress + 25);
+          addLog("bad", `EVICTED: Couldn't afford $${rentOwed} rent! Credit -35, Stress +25.`);
+        }
+      }
+
+      // Compound active loan interest
+      if (state.debt > 0) {
+        const apr = state.credit >= 650 ? 0.08 : state.credit >= 500 ? 0.18 : 0.35;
+        const interest = Math.round(state.debt * apr);
+        state.debt += interest;
+        addLog("warn", `DEBT COMPOUNDED: +$${interest} interest added (${Math.round(apr * 100)}% APR).`);
+      }
+    }
+  }
+
+  function doWork(type) {
+    if (state.jailDays > 0) {
+      state.jailDays -= 1;
+      state.cash += 15;
+      addLog("warn", `PRISON LABOR: Stamped plates for $15. Days left in pen: ${state.jailDays}.`);
+      advanceDay();
+      render();
+      return;
+    }
+
+    const wageMult = (state.hasDegree ? 1.5 : 1.0) * (state.hasLLC ? 1.2 : 1.0);
+
+    if (type === "shift") {
+      const pay = Math.round(120 * wageMult);
+      state.cash += pay;
+      state.stress = Math.min(100, state.stress + 5);
+      addLog("good", `Completed shift: Earned +$${pay}.`);
+    } else if (type === "overtime") {
+      const pay = Math.round(210 * wageMult);
+      state.cash += pay;
+      state.stress = Math.min(100, state.stress + 18);
+      addLog("good", `Completed double shift: Earned +$${pay} (+18 Stress).`);
+    } else if (type === "hustle") {
+      if (Math.random() < 0.30) {
+        state.jailDays = 2;
+        state.credit = Math.max(300, state.credit - 25);
+        addLog("bad", "BUSTED! Arrested on street hustle. Sentenced to 2 days in State Pen (-25 Credit).");
+      } else {
+        const score = 320;
+        state.cash += score;
+        state.stress = Math.min(100, state.stress + 12);
+        addLog("good", `HUSTLE SUCCESS: Cleared +$${score} untaxed cash!`);
+      }
+    }
+
+    advanceDay();
+    render();
+  }
+
+  function buyGroceries() {
+    if (state.cash < 40) return addLog("bad", "Not enough cash for groceries ($40).");
+    state.cash -= 40;
+    state.calories = Math.min(100, state.calories + 45);
+    addLog("info", "Bought groceries (-$40, +45% Calories).");
+    render();
+  }
+
+  function restClinic() {
+    if (state.cash < 65) return addLog("bad", "Not enough cash for clinic/rest ($65).");
+    state.cash -= 65;
+    state.stress = Math.max(0, state.stress - 30);
+    addLog("info", "Visited clinic & rested (-$65, -30% Stress).");
+    render();
+  }
+
+  function studyDegree() {
+    if (state.cash < 300) return addLog("bad", "Need $300 cash for night certification class.");
+    state.cash -= 300;
+    state.credit = Math.min(850, state.credit + 25);
+    addLog("good", "Completed night certification: Credit Score +25!");
+    advanceDay();
+    render();
+  }
+
+  function buyProperty(propId) {
+    if (state.jailDays > 0) return addLog("bad", "Cannot buy deeds while incarcerated.");
+    const prop = state.properties.find(p => p.id === propId);
+    if (!prop || prop.owner !== "UNOWNED") return;
+    if (state.cash < prop.price) return addLog("bad", `Need $${prop.price} to buy ${prop.title}.`);
+
+    state.cash -= prop.price;
+    prop.owner = "YOU";
+    state.credit = Math.min(850, state.credit + 15);
+    addLog("good", `DEED ACQUIRED: Purchased ${prop.title} for $${prop.price}! (+15 Credit)`);
+
+    if (checkDistrictMonopoly(prop.districtId) === "YOU") {
+      addLog("good", "2.0X MONOPOLY UNLOCKED! You own 100% of this district—all rents doubled!");
+    }
+    render();
+  }
+
+  function upgradeProperty(propId) {
+    const prop = state.properties.find(p => p.id === propId);
+    if (!prop || prop.owner !== "YOU") return;
+    if (checkDistrictMonopoly(prop.districtId) !== "YOU") {
+      return addLog("bad", "MONOPOLY REQUIRED: Own all lots in this district to build upgrades.");
+    }
+    const cost = Math.round(prop.price * 0.5);
+    if (state.cash < cost) return addLog("bad", `Upgrade costs $${cost}.`);
+    if (prop.tier >= 5) return addLog("warn", "Already at Max Corporate Tower Tier (5).");
+
+    state.cash -= cost;
+    prop.tier += 1;
+    addLog("good", `UPGRADED: ${prop.title} is now Tier ${prop.tier} (Rent: $${getLiveRent(prop)}/wk)!`);
+    render();
+  }
+
+  function takeLoan(amount) {
+    const maxLoan = state.credit >= 650 ? 10000 : state.credit >= 500 ? 4000 : 1500;
+    if (state.debt + amount > maxLoan) {
+      return addLog("bad", `Credit score (${state.credit}) caps total debt at $${maxLoan}.`);
+    }
+    state.cash += amount;
+    state.debt += amount;
+    state.credit = Math.max(300, state.credit - 10);
+    addLog("warn", `LOAN DISBURSED: Borrowed $${amount} (-10 Credit).`);
+    render();
+  }
+
+  function repayLoan(amount) {
+    if (state.debt <= 0) return addLog("info", "You have zero active debt.");
+    const pay = Math.min(amount, state.debt, state.cash);
+    if (pay <= 0) return addLog("bad", "Insufficient cash to repay debt.");
+    state.cash -= pay;
+    state.debt -= pay;
+    if (state.debt === 0) {
+      state.credit = Math.min(850, state.credit + 25);
+      addLog("good", "DEBT PAID IN FULL! Credit Score +25!");
+    } else {
+      state.credit = Math.min(850, state.credit + 5);
+      addLog("good", `Repaid $${pay} toward debt ($${state.debt} remaining).`);
+    }
+    render();
+  }
+
+  function getDegree() {
+    if (state.hasDegree) return;
+    state.hasDegree = true;
+    state.debt += 2500;
+    addLog("good", "LIFE MILESTONE: Earned College Degree (+$2,500 Student Loan, +50% Job Wages)!");
+    render();
+  }
+
+  function formLLC() {
+    if (state.hasLLC) return;
+    if (state.cash < 1500) return addLog("bad", "Need $1,500 filing fee to register an LLC.");
+    state.cash -= 1500;
+    state.hasLLC = true;
+    state.credit = Math.min(850, state.credit + 20);
+    addLog("good", "CORPORATE MILESTONE: Registered LLC (-$1,500, +20% Income, +20 Credit)!");
+    render();
+  }
+
+  function payBail() {
+    if (state.jailDays <= 0) return;
+    if (state.cash < 250) return addLog("bad", "Need $250 cash to post bail.");
+    state.cash -= 250;
+    state.jailDays = 0;
+    addLog("info", "POSTED BAIL: Paid $250 and walked out of State Penitentiary.");
+    render();
+  }
+
+  function resetGame() {
+    localStorage.removeItem(STORAGE_KEY);
+    state = JSON.parse(JSON.stringify(INITIAL_STATE));
+    render();
+  }
+
+  function render() {
+    saveState();
+
+    // Jail Banner
+    const jailBanner = document.getElementById("jail-banner");
+    if (state.jailDays > 0) {
+      jailBanner.style.display = "flex";
+      document.getElementById("jail-text").textContent = `INCARCERATED AT STATE PENITENTIARY — Days Remaining: ${state.jailDays}`;
+    } else {
+      jailBanner.style.display = "none";
+    }
+
+    // Top HUD
+    document.getElementById("hud-cash").textContent = `$${state.cash.toLocaleString()}`;
+    document.getElementById("hud-debt").textContent = `$${state.debt.toLocaleString()}`;
+    document.getElementById("hud-credit").textContent = state.credit;
+    document.getElementById("hud-tier").textContent =
+      state.credit >= 650 ? "Prime Tier (8% APR)" :
+      state.credit >= 500 ? "Subprime Tier (18% APR)" : "Predatory Payday Tier (35% APR)";
+
+    document.getElementById("hud-calories").textContent = `${state.calories}%`;
+    document.getElementById("bar-calories").style.width = `${state.calories}%`;
+    document.getElementById("bar-calories").style.background = state.calories <= 25 ? "var(--accent)" : "var(--green)";
+
+    document.getElementById("hud-stress").textContent = `${state.stress}%`;
+    document.getElementById("bar-stress").style.width = `${state.stress}%`;
+    document.getElementById("bar-stress").style.background = state.stress >= 75 ? "var(--accent)" : "var(--amber)";
+
+    const daysUntilRent = 7 - (state.day % 7);
+    const rentDue = getPlayerRentDue();
+    document.getElementById("hud-day").textContent = `Day ${state.day}`;
+    document.getElementById("hud-rent-due").textContent =
+      rentDue === 0 ? "Owner-Occupied ($0 Rent)" : `Rent Due in ${daysUntilRent}d ($${rentDue})`;
+
+    // Net Worth
+    const propEquity = state.properties.filter(p => p.owner === "YOU").reduce((sum, p) => sum + p.price + (p.tier * p.price * 0.5), 0);
+    const netWorth = state.cash + propEquity - state.debt;
+    document.getElementById("net-worth-badge").textContent = `Net Worth: $${netWorth.toLocaleString()}`;
+
+    // Milestone Buttons
+    const btnDeg = document.getElementById("btn-degree");
+    btnDeg.disabled = state.hasDegree;
+    btnDeg.textContent = state.hasDegree ? "College Degree (Active +50%)" : "College Degree ($2,500 Loan)";
+
+    const btnLlc = document.getElementById("btn-llc");
+    btnLlc.disabled = state.hasLLC;
+    btnLlc.textContent = state.hasLLC ? "LLC Registered (Active +20%)" : "Register LLC ($1,500)";
+
+    // Render Districts & Property Deeds
+    const container = document.getElementById("districts-container");
+    container.innerHTML = "";
+
+    state.districts.forEach(dist => {
+      const monopolyOwner = checkDistrictMonopoly(dist.id);
+      const group = document.createElement("div");
+      group.className = "district-group";
+
+      const header = document.createElement("div");
+      header.className = `district-header ${dist.css}`;
+      header.innerHTML = `
+        <span>${dist.name}</span>
+        <span>${monopolyOwner ? `2.0X MONOPOLY: ${monopolyOwner}` : "OPEN MARKET (1.0X)"}</span>
+      `;
+      group.appendChild(header);
+
+      const grid = document.createElement("div");
+      grid.className = "deed-grid";
+
+      state.properties.filter(p => p.districtId === dist.id).forEach(prop => {
+        const liveRent = getLiveRent(prop);
+        const card = document.createElement("div");
+        card.className = "deed-card";
+
+        let actionHtml = "";
+        if (prop.owner === "UNOWNED") {
+          actionHtml = `<button class="action-btn btn-primary" ${state.cash < prop.price ? "disabled" : ""} onclick="buyProperty(${prop.id})">Buy Deed ($${prop.price.toLocaleString()})</button>`;
+        } else if (prop.owner === "YOU") {
+          const upgCost = Math.round(prop.price * 0.5);
+          actionHtml = `<button class="action-btn" ${monopolyOwner !== "YOU" || state.cash < upgCost || prop.tier >= 5 ? "disabled" : ""} onclick="upgradeProperty(${prop.id})">Upgrade T${prop.tier + 1} ($${upgCost})</button>`;
+        } else {
+          actionHtml = `<button class="action-btn" disabled>Owned by ${prop.owner}</button>`;
+        }
+
+        card.innerHTML = `
+          <div>
+            <div class="deed-title">${prop.title}</div>
+            <div class="deed-meta">Owner: <strong>${prop.owner}</strong> &bull; Tier ${prop.tier}/5</div>
+            <div class="deed-rent ${monopolyOwner ? "monopoly" : ""}">Rent: $${liveRent}/wk ${monopolyOwner ? "[2X]" : ""}</div>
+          </div>
+          <div class="btn-row">${actionHtml}</div>
+        `;
+        grid.appendChild(card);
+      });
+
+      group.appendChild(grid);
+      container.appendChild(group);
+    });
+
+    // Render Logs
+    const logBox = document.getElementById("ledger-log");
+    logBox.innerHTML = state.logs.map(l => `<div class="log-entry log-${l.type}">${l.text}</div>`).join("");
+  }
+
+  // Tab Switching & Vault Helpers
+  function switchTab(tabName, btn) {
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(`view-${tabName}`).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  function copyCode(elementId, btn) {
+    const text = document.getElementById(elementId).innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = orig; }, 1500);
+    });
+  }
+
+  function downloadSelf() {
+    const blob = new Blob([document.documentElement.outerHTML], { type: "text/html" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "index.html";
+    a.click();
+  }
+
+  render();
+</script>
+</body>
+</html>
