@@ -1,809 +1,1421 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Deed & Debt — 3D Municipal Survival Prototype</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DEED & DEBT — 3D/2D Hybrid District Build</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  body { overflow: hidden; background: #0e131b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f1f5f9; }
-  canvas { display: block; width: 100vw; height: 100vh; }
-
-  #hud {
-    position: fixed; top: 12px; left: 12px; right: 12px;
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
-    gap: 10px; pointer-events: none; z-index: 10;
+  :root {
+    --bg-dark: #14111d;
+    --panel-paper: #f3ead3;
+    --panel-border: #2a2118;
+    --ink: #1e1812;
+    --accent-gold: #e09f3e;
+    --accent-green: #2d6a4f;
+    --accent-red: #9e2a2b;
+    --accent-blue: #274c77;
   }
-  .hud-card {
-    background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.25);
-    border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-  }
-  .hud-stats { display: flex; gap: 16px; flex-wrap: wrap; }
-  .stat-item { display: flex; flex-direction: column; }
-  .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
-  .stat-val { font-size: 15px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
-  .stat-val.cash { color: #34d399; }
-  .stat-val.debt { color: #f87171; }
-  .stat-val.tier { color: #fbbf24; }
-
-  #location-pill {
-    font-size: 13px; font-weight: 600; color: #e2e8f0;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; }
-
-  #crosshair {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.65);
-    pointer-events: none; z-index: 5;
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: var(--bg-dark);
+    color: var(--ink);
+    font-family: 'Courier New', Courier, monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
   }
 
-  #prompt-box {
-    position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8;
-    color: #f8fafc; padding: 10px 18px; border-radius: 999px;
-    font-size: 14px; font-weight: 600; display: none; z-index: 15;
-    cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  /* TOP NEWSPAPER LEDGER HUD */
+  #hud-bar {
+    position: fixed;
+    top: 8px;
+    left: 10px;
+    right: 10px;
+    z-index: 30;
+    background: var(--panel-paper);
+    border: 3px solid var(--panel-border);
+    box-shadow: 0 5px 0 #0a080e;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .stat-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .stat-box {
+    display: flex;
+    flex-direction: column;
+    min-width: 64px;
+  }
+  .stat-label {
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    color: #5c4d3c;
+  }
+  .stat-val {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--ink);
+  }
+  .stat-pill-cash {
+    background: var(--accent-green);
+    color: #fff;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  .stat-pill-debt {
+    color: var(--accent-red);
+  }
+  .meter-bar {
+    width: 72px;
+    height: 7px;
+    background: #cbbba0;
+    border: 1px solid var(--panel-border);
+    margin-top: 2px;
+  }
+  .meter-fill {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+  .perk-badge {
+    background: #221c16;
+    color: var(--accent-gold);
+    font-size: 11px;
+    font-weight: bold;
+    padding: 4px 8px;
+    border-radius: 3px;
+  }
+  .hud-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .hud-btn {
+    background: #221c16;
+    color: #f3ead3;
+    border: 2px solid var(--panel-border);
+    padding: 5px 9px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .hud-btn:hover { background: var(--accent-gold); color: #14111d; }
+
+  /* NEWS TICKER */
+  #news-ticker {
+    position: fixed;
+    top: 74px;
+    left: 10px;
+    right: 10px;
+    z-index: 29;
+    background: var(--panel-paper);
+    border: 2px solid var(--panel-border);
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: bold;
+  }
+  .news-tag {
+    background: var(--accent-red);
+    color: #fff;
+    padding: 2px 7px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+  }
+  #news-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  #controls-hint {
-    position: fixed; bottom: 12px; left: 12px;
-    font-size: 11px; color: #94a3b8; background: rgba(15, 23, 42, 0.72);
-    padding: 6px 10px; border-radius: 6px; pointer-events: none; z-index: 8;
+  /* 3D CANVAS */
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
   }
 
-  /* Mobile Touch Controls */
-  #joystick-zone {
-    position: fixed; bottom: 24px; left: 24px; width: 116px; height: 116px;
-    border-radius: 50%; background: rgba(255, 255, 255, 0.08);
-    border: 1.5px solid rgba(255, 255, 255, 0.22); z-index: 14; touch-action: none;
+  /* DOORWAY PROMPT */
+  #door-prompt {
+    position: fixed;
+    bottom: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 25;
+    background: rgba(20, 17, 29, 0.92);
+    color: var(--accent-gold);
+    border: 2px solid var(--accent-gold);
+    padding: 10px 20px;
+    font-size: 15px;
+    font-weight: 900;
+    border-radius: 6px;
+    display: none;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+  }
+
+  /* CONTROLS FOOTER */
+  #controls-bar {
+    position: fixed;
+    bottom: 10px;
+    left: 10px;
+    z-index: 20;
+    background: rgba(20, 17, 29, 0.85);
+    color: #e8dcc5;
+    border: 1px solid #4a3f35;
+    padding: 6px 12px;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+
+  /* MOBILE CONTROLS */
+  #mobile-joystick {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    background: rgba(243, 234, 211, 0.16);
+    border: 2px solid rgba(224, 159, 62, 0.7);
+    z-index: 28;
+    touch-action: none;
   }
   #joystick-knob {
-    position: absolute; top: 36px; left: 36px; width: 44px; height: 44px;
-    border-radius: 50%; background: rgba(56, 189, 248, 0.75);
-    border: 2px solid #e0f2fe; pointer-events: none;
+    position: absolute;
+    top: 32px;
+    left: 32px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--accent-gold);
   }
-  #mobile-action-btn {
-    position: fixed; bottom: 38px; right: 24px; width: 68px; height: 68px;
-    border-radius: 50%; background: rgba(16, 185, 129, 0.85);
-    border: 2px solid #d1fae5; color: #fff; font-weight: 800; font-size: 14px;
-    display: none; align-items: center; justify-content: center; z-index: 14;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  @media (pointer: coarse) {
+    #mobile-joystick { display: block; }
+    #controls-bar { display: none; }
   }
 
-  /* Dialogue Modal */
-  #dialogue-overlay {
-    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
-    display: none; align-items: center; justify-content: center;
-    padding: 16px; z-index: 30; backdrop-filter: blur(4px);
+  /* 2D ILLUSTRATED INTERIOR OVERLAY */
+  #interior-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(12, 10, 18, 0.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 96px 14px 14px 14px;
   }
-  #dialogue-card {
-    background: #0f172a; border: 1px solid #334155; border-radius: 14px;
-    width: 100%; max-width: 480px; overflow: hidden;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+  .interior-grid {
+    width: 100%;
+    max-width: 1180px;
+    height: 100%;
+    max-height: 640px;
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 14px;
   }
-  #dialogue-banner-wrap {
-    width: 100%; height: 120px; background: linear-gradient(135deg, #1e293b, #0f172a);
-    position: relative; border-bottom: 1px solid #1e293b; overflow: hidden;
-    display: flex; align-items: center; justify-content: center;
+  @media (max-width: 860px) {
+    .interior-grid {
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
   }
-  #dialogue-banner-img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
+  .comic-card {
+    background: var(--panel-paper);
+    border: 4px solid var(--panel-border);
+    box-shadow: 0 8px 0 #09070c;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
-  #dialogue-banner-fallback {
-    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: #94a3b8; font-weight: 700; display: none;
+  .card-header {
+    background: var(--panel-border);
+    color: var(--panel-paper);
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: 0.6px;
   }
-  .dialogue-body { padding: 18px; }
-  .clerk-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-  #clerk-emblem-img {
-    width: 42px; height: 42px; border-radius: 8px; object-fit: cover;
-    border: 1px solid #475569; background: #1e293b; flex-shrink: 0;
+  .scene-art-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 230px;
+    background: #2b231d;
+    border-bottom: 3px solid var(--panel-border);
+    overflow: hidden;
   }
-  #clerk-emblem-fallback {
-    width: 42px; height: 42px; border-radius: 8px; background: #1e293b;
-    border: 1px solid #475569; display: none; align-items: center; justify-content: center;
-    font-weight: 800; color: #fbbf24; font-size: 14px; flex-shrink: 0;
+  .scene-art-wrap img, .scene-art-wrap canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
-  .clerk-name { font-size: 17px; font-weight: 700; color: #f8fafc; }
-  .clerk-role { font-size: 12px; color: #38bdf8; }
-  #clerk-quote {
-    background: #1e293b; border-left: 3px solid #fbbf24; padding: 10px 12px;
-    border-radius: 6px; font-size: 13.5px; line-height: 1.45; color: #e2e8f0;
-    margin-bottom: 14px;
+  .clerk-speech {
+    padding: 12px 14px;
+    background: #fff9eb;
+    font-size: 13px;
+    line-height: 1.4;
+    border-top: 2px solid #d5c5a3;
   }
-  #deed-panel {
-    background: rgba(30, 41, 59, 0.65); border: 1px solid #334155;
-    border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px;
+  .clerk-name {
+    font-weight: 900;
+    color: var(--accent-red);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
-  .deed-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
-  .deed-row:last-child { margin-bottom: 0; }
-  .badge-monopoly {
-    background: #f59e0b; color: #0f172a; font-weight: 800; font-size: 10px;
-    padding: 2px 6px; border-radius: 4px; text-transform: uppercase;
+  .emblem-mini {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--panel-border);
   }
-  .action-list { display: flex; flex-direction: column; gap: 8px; }
-  .btn {
-    width: 100%; padding: 11px 14px; border-radius: 8px; border: none;
-    font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;
-    display: flex; justify-content: space-between; align-items: center;
+
+  /* RIGHT COLUMN: MINI MAP + HUSTLE MENU */
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
   }
-  .btn-primary { background: #10b981; color: #022c22; }
-  .btn-primary:hover { background: #34d399; }
-  .btn-warn { background: #f59e0b; color: #1c1917; }
-  .btn-warn:hover { background: #fbbf24; }
-  .btn-danger { background: #ef4444; color: #fff; }
-  .btn-danger:hover { background: #f87171; }
-  .btn-close { background: #334155; color: #f1f5f9; justify-content: center; margin-top: 6px; }
-  .btn-close:hover { background: #475569; }
-  #toast {
-    position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
-    background: #0f172a; border: 1px solid #34d399; color: #ecfdf5;
-    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
-    display: none; z-index: 40; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  .district-map-grid {
+    padding: 10px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #232a34;
+  }
+  .map-node {
+    background: #e9dec4;
+    border: 2px solid #14111d;
+    padding: 6px 4px;
+    font-size: 10px;
+    font-weight: 900;
+    text-align: center;
+    cursor: pointer;
+    color: #14111d;
+  }
+  .map-node.active {
+    background: var(--accent-red);
+    color: #fff;
+  }
+  .map-node:hover { background: var(--accent-gold); color: #14111d; }
+
+  .hustle-list {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .hustle-btn {
+    background: #fffdf7;
+    border: 2.5px solid var(--panel-border);
+    padding: 9px 11px;
+    text-align: left;
+    font-family: inherit;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.12s ease;
+    box-shadow: 0 3px 0 var(--panel-border);
+  }
+  .hustle-btn:hover {
+    background: #ffe8b3;
+    transform: translateY(-1px);
+  }
+  .hustle-btn:active { transform: translateY(1px); }
+  .hustle-title {
+    font-weight: 900;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .hustle-meta {
+    font-size: 11px;
+    color: #5a4b3c;
+    margin-top: 2px;
+  }
+  .exit-btn {
+    background: var(--panel-border);
+    color: var(--accent-gold);
+    border: none;
+    padding: 10px;
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .exit-btn:hover { background: var(--accent-red); color: #fff; }
+
+  /* EVENT / TOAST POPUP */
+  #event-banner {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 55;
+    max-width: 360px;
+    background: var(--panel-paper);
+    border: 3px solid var(--accent-red);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.65);
+    padding: 12px 14px;
+    display: none;
+  }
+  #event-banner h4 {
+    color: var(--accent-red);
+    font-size: 13px;
+    margin-bottom: 4px;
+  }
+  #event-banner p {
+    font-size: 12px;
+    line-height: 1.35;
   }
 </style>
 </head>
 <body>
 
-<div id="hud">
-  <div class="hud-card hud-stats">
-    <div class="stat-item"><span class="stat-label">Cash</span><span class="stat-val cash" id="hud-cash">$1,500</span></div>
-    <div class="stat-item"><span class="stat-label">Debt</span><span class="stat-val debt" id="hud-debt">$0</span></div>
-    <div class="stat-item"><span class="stat-label">Calories</span><span class="stat-val" id="hud-cal">2,000 kcal</span></div>
-    <div class="stat-item"><span class="stat-label">Credit</span><span class="stat-val" id="hud-credit">680</span></div>
-    <div class="stat-item"><span class="stat-label">Standing</span><span class="stat-val tier" id="hud-tier">Solvent Citizen</span></div>
+<!-- TOP HUD -->
+<div id="hud-bar">
+  <div class="stat-group">
+    <div class="stat-box">
+      <span class="stat-label">DAY</span>
+      <span class="stat-val" id="stat-day">1</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">CASH</span>
+      <span class="stat-val"><span class="stat-pill-cash" id="stat-cash">$2,500</span></span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">DEBT</span>
+      <span class="stat-val stat-pill-debt" id="stat-debt">$4,200</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">CREDIT</span>
+      <span class="stat-val" id="stat-credit">580</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">CALORIES</span>
+      <span class="stat-val" id="stat-cal">90%</span>
+      <div class="meter-bar"><div class="meter-fill" id="bar-cal" style="width:90%;background:#2d6a4f;"></div></div>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">STRESS</span>
+      <span class="stat-val" id="stat-stress">25%</span>
+      <div class="meter-bar"><div class="meter-fill" id="bar-stress" style="width:25%;background:#9e2a2b;"></div></div>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">DEEDS</span>
+      <span class="stat-val" id="stat-deeds">0 / 8</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-label">RENT DUE</span>
+      <span class="stat-val" id="stat-rent">$300 in 4d</span>
+    </div>
+    <div class="perk-badge" id="stat-perk">SOLE PROP</div>
   </div>
-  <div class="hud-card" id="location-pill"><span class="dot"></span><span id="hud-zone">Midtown Civic Plaza</span></div>
+  <div class="hud-actions">
+    <button class="hud-btn" onclick="advanceDay()">Next Day (+1d)</button>
+    <button class="hud-btn" onclick="triggerRandomEvent(true)">Trigger Event</button>
+  </div>
 </div>
 
-<div id="crosshair"></div>
-<div id="prompt-box">[E] Speak with Attendant</div>
-<div id="toast"></div>
-<div id="controls-hint">Desktop: Click canvas to look, WASD to walk, E to interact • Mobile: Left stick to walk, Drag right side to look</div>
+<!-- NEWS TICKER -->
+<div id="news-ticker">
+  <span class="news-tag">NEWS</span>
+  <span id="news-text">Apex LLC eyes Rust Belt tenements — Rent due in 4 days ($300) — Municipal auctions open at City Hall.</span>
+</div>
 
-<div id="joystick-zone"><div id="joystick-knob"></div></div>
-<button id="mobile-action-btn">TALK</button>
+<!-- 3D VIEWPORT -->
+<div id="canvas-container"></div>
 
-<div id="dialogue-overlay">
-  <div id="dialogue-card">
-    <div id="dialogue-banner-wrap">
-      <img id="dialogue-banner-img" src="assets/cover.png" alt="Deed & Debt Banner" />
-      <div id="dialogue-banner-fallback">DEED &amp; DEBT • MUNICIPAL TERMINAL</div>
-    </div>
-    <div class="dialogue-body">
-      <div class="clerk-header">
-        <img id="clerk-emblem-img" src="assets/emblem.png" alt="Municipal Seal" />
-        <div id="clerk-emblem-fallback">D&amp;D</div>
-        <div>
-          <div class="clerk-name" id="dlg-name">Registrar Vance</div>
-          <div class="clerk-role" id="dlg-role">City Hall • Deed Office</div>
-        </div>
+<!-- DOORWAY PROMPT -->
+<div id="door-prompt" onclick="enterNearbyBuilding()">[E] Enter Building</div>
+
+<!-- CONTROLS BAR -->
+<div id="controls-bar">
+  WASD / Arrows: Walk Street &nbsp;|&nbsp; Mouse Drag: Orbit Camera &nbsp;|&nbsp; [E]: Enter Building &nbsp;|&nbsp; [ESC]: Exit to Street
+</div>
+
+<!-- MOBILE THUMBSTICK -->
+<div id="mobile-joystick"><div id="joystick-knob"></div></div>
+
+<!-- 2D ILLUSTRATED INTERIOR OVERLAY -->
+<div id="interior-modal">
+  <div class="interior-grid">
+    <!-- LEFT: COMIC ART + CLERK DIALOGUE -->
+    <div class="comic-card">
+      <div class="card-header">
+        <span id="int-title">NEWSSTAND</span>
+        <span id="int-district" style="font-size:11px;color:#e09f3e;">CIVIC PLAZA</span>
       </div>
-      <div id="clerk-quote">Loading municipal ledger...</div>
-      <div id="deed-panel"></div>
-      <div class="action-list" id="dlg-actions"></div>
-      <button class="btn btn-close" id="dlg-close-btn">Step Back [ESC]</button>
+      <div class="scene-art-wrap" id="scene-art-container"></div>
+      <div class="clerk-speech">
+        <div class="clerk-name">
+          <img id="clerk-emblem" class="emblem-mini" src="assets/emblem.png" onerror="this.style.display='none'">
+          <span id="int-clerk">ARTHUR PENDLETON — NEWSVENDOR</span>
+        </div>
+        <div id="int-dialogue">"Cold morning on the block. Apex LLC bought three more brownstones overnight. Want the early edition?"</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: CIVIC MAP + HUSTLE MENU -->
+    <div class="right-col">
+      <div class="comic-card">
+        <div class="card-header"><span>CITY DISTRICT MAP (FAST TRAVEL)</span></div>
+        <div class="district-map-grid" id="district-map"></div>
+      </div>
+
+      <div class="comic-card" style="flex:1;">
+        <div class="card-header"><span>HUSTLE MENU</span></div>
+        <div class="hustle-list" id="hustle-list"></div>
+        <button class="exit-btn" onclick="closeInterior()">[ESC] Exit to 3D Street</button>
+      </div>
     </div>
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<!-- EVENT TOAST -->
+<div id="event-banner">
+  <h4 id="event-title">DISTRICT ALERT</h4>
+  <p id="event-desc">Event text here.</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-(function() {
-  // Handle UI image fallbacks cleanly
-  const bannerImg = document.getElementById('dialogue-banner-img');
-  const bannerFallback = document.getElementById('dialogue-banner-fallback');
-  bannerImg.onerror = () => { bannerImg.style.display = 'none'; bannerFallback.style.display = 'block'; };
+// ==================== GAME STATE ====================
+const state = {
+  day: 1,
+  cash: 2500,
+  debt: 4200,
+  credit: 580,
+  calories: 90,
+  stress: 25,
+  deeds: 0,
+  maxDeeds: 8,
+  rentAmount: 300,
+  rentDaysLeft: 4,
+  perk: "SOLE PROP",
+  ownedProps: [],
+  activeBuilding: null,
+  nearbyBuilding: null
+};
 
-  const emblemImg = document.getElementById('clerk-emblem-img');
-  const emblemFallback = document.getElementById('clerk-emblem-fallback');
-  emblemImg.onerror = () => { emblemImg.style.display = 'none'; emblemFallback.style.display = 'flex'; };
-
-  // Game Economy State
-  const state = {
-    cash: 1500,
-    debt: 0,
-    calories: 2000,
-    credit: 680,
-    properties: [
-      { id: 'midtown_1', name: 'Midtown Corner Parcel', district: 'Midtown Grid', price: 600, baseRent: 90, owner: 'City Treasury', monopoly: false },
-      { id: 'midtown_2', name: 'Midtown Transit Arcade', district: 'Midtown Grid', price: 750, baseRent: 120, owner: 'Syndicate NPC', monopoly: true }
-    ],
-    activePropIdx: 0
-  };
-
-  function getFinancialTier() {
-    const net = state.cash - state.debt;
-    if (state.debt > state.cash && state.debt >= 1000) return 'Delinquent Debtor';
-    if (net >= 2500) return 'District Mogul';
-    if (net >= 600) return 'Solvent Citizen';
-    return 'Marginally Housed';
-  }
-
-  function updateHUD() {
-    document.getElementById('hud-cash').textContent = '$' + state.cash.toLocaleString();
-    document.getElementById('hud-debt').textContent = '$' + state.debt.toLocaleString();
-    document.getElementById('hud-cal').textContent = state.calories.toLocaleString() + ' kcal';
-    document.getElementById('hud-credit').textContent = state.credit;
-    document.getElementById('hud-tier').textContent = getFinancialTier();
-  }
-
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.style.display = 'block';
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => { t.style.display = 'none'; }, 3000);
-  }
-
-  // Three.js Scene Setup
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0f172a);
-  scene.fog = new THREE.FogExp2(0x0f172a, 0.016);
-
-  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 150);
-  camera.position.set(0, 1.7, 16);
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  document.body.appendChild(renderer.domElement);
-
-  // Lighting
-  scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
-  const dirLight = new THREE.DirectionalLight(0xfef3c7, 0.95);
-  dirLight.position.set(18, 32, 22);
-  scene.add(dirLight);
-
-  // Texture Loader with Canvas Fallback
-  const texLoader = new THREE.TextureLoader();
-  function createFallbackTexture(title, subtitle, bgHex, accentHex) {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(10, 10, 492, 236);
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(title, 256, 118);
-    ctx.fillStyle = accentHex;
-    ctx.font = '600 20px sans-serif';
-    ctx.fillText(subtitle, 256, 160);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  function applyArtPlane(mesh, imagePath, title, subtitle, bgHex, accentHex) {
-    mesh.material.map = createFallbackTexture(title, subtitle, bgHex, accentHex);
-    mesh.material.needsUpdate = true;
-    texLoader.load(
-      imagePath,
-      (loadedTex) => {
-        loadedTex.colorSpace = THREE.SRGBColorSpace;
-        mesh.material.map = loadedTex;
-        mesh.material.needsUpdate = true;
+// ==================== 8 BUILDINGS + HUSTLES ====================
+const BUILDINGS = [
+  {
+    id: "newsstand",
+    name: "NEWSSTAND",
+    district: "MIDTOWN PLAZA",
+    clerk: "Arthur — Street Newsvendor",
+    asset: "assets/cover.png",
+    color: 0xc87d32,
+    pos: { x: -16, z: -12 },
+    palette: ["#3a2d21", "#d99b52", "#6b8e78"],
+    dialogue: (s) => s.debt > 5000
+      ? `"Debt collectors were asking about you by the subway grate. Keep your head down and read the morning blotter."`
+      : `"Word on the pavement is two distressed deeds hit the county ledger today. Knowledge is leverage."`,
+    hustles: [
+      {
+        title: "Buy Today's Paper ($3 — Rival Intel)",
+        meta: "+25 Credit intel, -5% Stress, reveals Apex LLC's next move",
+        run: () => {
+          if (!spendCash(3)) return;
+          state.stress = clamp(state.stress - 5, 0, 100);
+          state.credit = clamp(state.credit + 4, 300, 850);
+          const tips = [
+            "INTEL: Apex LLC is over-leveraged in the Industrial Ward—foreclosure auctions tomorrow!",
+            "INTEL: City Inspector audit scheduled for Friday; cheap code-violation deeds available.",
+            "INTEL: Municipal bond yields dropped; First Municipal Bank lowered refinance fees."
+          ];
+          const tip = tips[Math.floor(Math.random() * tips.length)];
+          setNews(tip);
+          return tip;
+        }
       },
-      undefined,
-      () => { /* Keep stylized fallback texture if asset is missing or local CORS blocks */ }
-    );
-  }
-
-  // Plaza Ground & Roads
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(110, 110),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
-
-  const plazaPad = new THREE.Mesh(
-    new THREE.PlaneGeometry(36, 36),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
-  );
-  plazaPad.rotation.x = -Math.PI / 2;
-  plazaPad.position.y = 0.01;
-  scene.add(plazaPad);
-
-  // Central Plaza Billboard (assets/cover.png)
-  const billboardGroup = new THREE.Group();
-  billboardGroup.position.set(0, 0, 4);
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
-  const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5.2), postMat);
-  postL.position.set(-2.6, 2.6, 0);
-  const postR = postL.clone();
-  postR.position.x = 2.6;
-  const boardFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(6.0, 3.2, 0.25),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a })
-  );
-  boardFrame.position.set(0, 4.2, 0);
-  const boardFront = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.7, 2.9),
-    new THREE.MeshBasicMaterial({ color: 0xffffff })
-  );
-  boardFront.position.set(0, 4.2, 0.14);
-  applyArtPlane(boardFront, 'assets/cover.png', 'DEED & DEBT', 'MIDTOWN CIVIC PLAZA', '#0f172a', '#fbbf24');
-  const boardBack = boardFront.clone();
-  boardBack.rotation.y = Math.PI;
-  boardBack.position.z = -0.14;
-  billboardGroup.add(postL, postR, boardFrame, boardFront, boardBack);
-  scene.add(billboardGroup);
-
-  // Wall Colliders & Walkable Buildings Helper
-  const colliders = [];
-  const clerks = [];
-
-  function buildWalkableHall(cfg) {
-    const g = new THREE.Group();
-    g.position.set(cfg.x, 0, cfg.z);
-    g.rotation.y = cfg.rotY;
-
-    const w = 12, d = 12, h = 5.5, wallT = 0.4;
-    const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wallColor, roughness: 0.75 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: cfg.accentColor, roughness: 0.5 });
-
-    // Floor
-    const flr = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
-    );
-    flr.rotation.x = -Math.PI / 2;
-    flr.position.y = 0.02;
-    g.add(flr);
-
-    // Roof
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.4, d + 0.6), trimMat);
-    roof.position.y = h + 0.2;
-    g.add(roof);
-
-    // Back Wall
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, wallT), wallMat);
-    backWall.position.set(0, h / 2, -d / 2);
-    g.add(backWall);
-
-    // Left & Right Walls
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, h, d), wallMat);
-    leftWall.position.set(-w / 2, h / 2, 0);
-    const rightWall = leftWall.clone();
-    rightWall.position.x = w / 2;
-    g.add(leftWall, rightWall);
-
-    // Front Wall with Wide Walk-in Doorway (4m opening in center)
-    const frontSegW = (w - 4.2) / 2;
-    const frontL = new THREE.Mesh(new THREE.BoxGeometry(frontSegW, h, wallT), wallMat);
-    frontL.position.set(-(w / 2 - frontSegW / 2), h / 2, d / 2);
-    const frontR = frontL.clone();
-    frontR.position.x = (w / 2 - frontSegW / 2);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, wallT), trimMat);
-    lintel.position.set(0, h - 0.75, d / 2);
-    g.add(frontL, frontR, lintel);
-
-    // Exterior Overhead Sign
-    const extSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.5, 1.2),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    extSign.position.set(0, h - 0.75, d / 2 + 0.25);
-    extSign.material.map = createFallbackTexture(cfg.title, cfg.subtitle, '#0f172a', cfg.accentHex);
-    g.add(extSign);
-
-    // Interior Back Wall Framed Artwork (assets/city_hall.png, bank.png, bistro.png)
-    const frameBox = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.5, 0.12), trimMat);
-    frameBox.position.set(0, 3.1, -d / 2 + 0.26);
-    const artPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.3, 2.2),
-      new THREE.MeshBasicMaterial({ color: 0xffffff })
-    );
-    artPlane.position.set(0, 3.1, -d / 2 + 0.34);
-    applyArtPlane(artPlane, cfg.artFile, cfg.title, cfg.subtitle, '#1e293b', cfg.accentHex);
-    g.add(frameBox, artPlane);
-
-    // Service Counter & Clerk NPC
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 1.1), trimMat);
-    desk.position.set(0, 0.55, -2.5);
-    g.add(desk);
-
-    const npcGroup = new THREE.Group();
-    npcGroup.position.set(0, 0, -3.6);
-    const torso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.36, 1.1, 12),
-      new THREE.MeshStandardMaterial({ color: cfg.accentColor })
-    );
-    torso.position.y = 1.05;
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.26, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0xfde68a })
-    );
-    head.position.y = 1.85;
-    npcGroup.add(torso, head);
-    g.add(npcGroup);
-
-    // Interior Point Light
-    const lamp = new THREE.PointLight(0xfef3c7, 1.4, 16);
-    lamp.position.set(0, 4.4, 0);
-    g.add(lamp);
-
-    scene.add(g);
-    g.updateMatrixWorld(true);
-
-    // Register solid wall AABBs in world space
-    [backWall, leftWall, rightWall, frontL, frontR, desk].forEach(mesh => {
-      const box = new THREE.Box3().setFromObject(mesh);
-      colliders.push(box);
-    });
-
-    const clerkWorldPos = new THREE.Vector3();
-    desk.getWorldPosition(clerkWorldPos);
-
-    clerks.push({
-      id: cfg.id,
-      name: cfg.clerkName,
-      role: cfg.title + ' • ' + cfg.subtitle,
-      worldPos: clerkWorldPos,
-      zoneBounds: new THREE.Box3().setFromObject(g)
-    });
-  }
-
-  buildWalkableHall({
-    id: 'deed',
-    title: 'CITY HALL',
-    subtitle: 'DEED & TITLE OFFICE',
-    clerkName: 'Registrar Vance',
-    x: 0, z: -16, rotY: 0,
-    wallColor: 0x334155, accentColor: 0x0ea5e9, accentHex: '#38bdf8',
-    artFile: 'assets/city_hall.png'
-  });
-
-  buildWalkableHall({
-    id: 'bank',
-    title: 'FIRST MUNICIPAL BANK',
-    subtitle: 'CREDIT & MORTGAGE DESK',
-    clerkName: 'Loan Officer Mercer',
-    x: -18, z: 0, rotY: Math.PI / 2,
-    wallColor: 0x1e293b, accentColor: 0xf59e0b, accentHex: '#fbbf24',
-    artFile: 'assets/bank.png'
-  });
-
-  buildWalkableHall({
-    id: 'bistro',
-    title: 'COLLECTIONS & BISTRO',
-    subtitle: 'RATIONS & TAX SETTLEMENT',
-    clerkName: 'Attendant Doyle',
-    x: 18, z: 0, rotY: -Math.PI / 2,
-    wallColor: 0x27272a, accentColor: 0x10b981, accentHex: '#34d399',
-    artFile: 'assets/bistro.png'
-  });
-
-  // First-Person Movement & Controls
-  let yaw = 0, pitch = 0;
-  const keys = {};
-  let activeClerk = null;
-  let dialogueOpen = false;
-
-  document.addEventListener('keydown', (e) => {
-    keys[e.code] = true;
-    if (e.code === 'KeyE' && activeClerk && !dialogueOpen) openDialogue(activeClerk);
-    if (e.code === 'Escape' && dialogueOpen) closeDialogue();
-  });
-  document.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-  renderer.domElement.addEventListener('click', () => {
-    if (!dialogueOpen && renderer.domElement.requestPointerLock) {
-      renderer.domElement.requestPointerLock();
-    }
-  });
-
-  document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement === renderer.domElement && !dialogueOpen) {
-      yaw -= e.movementX * 0.0022;
-      pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0022));
-    }
-  });
-
-  // Mobile Virtual Joystick & Look Drag
-  const joyZone = document.getElementById('joystick-zone');
-  const joyKnob = document.getElementById('joystick-knob');
-  const mobileBtn = document.getElementById('mobile-action-btn');
-  let joyVec = { x: 0, y: 0 };
-  let joyTouchId = null;
-  let lookTouchId = null, lastLookX = 0, lastLookY = 0;
-
-  joyZone.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    const t = e.changedTouches[0];
-    joyTouchId = t.identifier;
-    updateJoystick(t);
-  }, { passive: false });
-
-  joyZone.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyTouchId) updateJoystick(t);
-    }
-  }, { passive: false });
-
-  function resetJoystick() {
-    joyTouchId = null;
-    joyVec = { x: 0, y: 0 };
-    joyKnob.style.transform = 'translate(0px, 0px)';
-  }
-  joyZone.addEventListener('touchend', resetJoystick);
-  joyZone.addEventListener('touchcancel', resetJoystick);
-
-  function updateJoystick(t) {
-    const rect = joyZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = 36;
-    let dx = t.clientX - cx;
-    let dy = t.clientY - cy;
-    const dist = Math.hypot(dx, dy);
-    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-    joyVec.x = dx / maxR;
-    joyVec.y = dy / maxR;
-  }
-
-  renderer.domElement.addEventListener('touchstart', (e) => {
-    for (const t of e.changedTouches) {
-      if (t.identifier !== joyTouchId && lookTouchId === null) {
-        lookTouchId = t.identifier;
-        lastLookX = t.clientX;
-        lastLookY = t.clientY;
+      {
+        title: "Sell Spare Copies on Corner (+$35)",
+        meta: "-15% Calories, +8% Stress | Quick street cash",
+        run: () => {
+          if (!useCalories(15)) return;
+          state.cash += 35;
+          state.stress = clamp(state.stress + 8, 0, 100);
+          return "Hawking afternoon editions earned $35 cash in hand.";
+        }
+      },
+      {
+        title: "Plant Favorable Op-Ed ($120)",
+        meta: "+18 Credit Score, cools rival pressure",
+        run: () => {
+          if (!spendCash(120)) return;
+          state.credit = clamp(state.credit + 18, 300, 850);
+          setNews("OP-ED: Local independent landlord praised for stabilizing neighborhood rents.");
+          return "Your local op-ed boosted public trust and raised your Credit Score by +18.";
+        }
       }
-    }
-  }, { passive: true });
-
-  renderer.domElement.addEventListener('touchmove', (e) => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId && !dialogueOpen) {
-        yaw -= (t.clientX - lastLookX) * 0.0045;
-        pitch = Math.max(-1.1, Math.min(1.1, pitch - (t.clientY - lastLookY) * 0.0045));
-        lastLookX = t.clientX;
-        lastLookY = t.clientY;
+    ]
+  },
+  {
+    id: "city_hall",
+    name: "CITY HALL: DEED OFFICE",
+    district: "CIVIC CENTER",
+    clerk: "Registrar Vance — Title Clerk",
+    asset: "assets/city_hall.png",
+    color: 0x2b4c7e,
+    pos: { x: 0, z: -22 },
+    palette: ["#1e3250", "#c9b38c", "#4d6d9a"],
+    dialogue: (s) => s.deeds >= 3
+      ? `"Look who's building a portfolio. Register an LLC before Apex tries to pierce your personal assets."`
+      : `"Step up to the brass window. Cash buys clean titles; delinquency buys tax liens."`,
+    hustles: [
+      {
+        title: "Acquire Tax-Lien Deed ($650)",
+        meta: "+1 Deed (yields +$95/day passive rent), +10% Stress",
+        run: () => {
+          if (state.deeds >= state.maxDeeds) return "You already hold all 8 district deeds!";
+          if (!spendCash(650)) return;
+          state.deeds += 1;
+          state.stress = clamp(state.stress + 10, 0, 100);
+          state.credit = clamp(state.credit + 12, 300, 850);
+          setNews(`DEED RECORDED: Independent buyer claims Title #${state.deeds} at City Hall.`);
+          return `Recorded Deed #${state.deeds}! Each deed pays +$95/day at dawn.`;
+        }
+      },
+      {
+        title: "File LLC Articles ($400)",
+        meta: "Unlocks LLC Perk (cuts daily debt interest & shields rent spikes)",
+        run: () => {
+          if (state.perk === "LLC") return "Your LLC is already active and in good standing.";
+          if (!spendCash(400)) return;
+          state.perk = "LLC";
+          state.credit = clamp(state.credit + 25, 300, 850);
+          setNews("FILING: New holding LLC registered to challenge Apex LLC's Rust Belt monopoly.");
+          return "LLC formed! Your liability shield is active and credit rose +25.";
+        }
+      },
+      {
+        title: "File Zoning Variance Petition ($150)",
+        meta: "Requires 1+ Deed | Boosts all owned deed payouts by +$25/day",
+        run: () => {
+          if (state.deeds < 1) return "You need at least 1 Deed before filing a zoning variance.";
+          if (!spendCash(150)) return;
+          state.rentAmount = Math.max(200, state.rentAmount - 25);
+          state.cash += state.deeds * 25;
+          return `Variance approved! Collected an immediate +$${state.deeds * 25} commercial bonus.`;
+        }
       }
-    }
-  }, { passive: true });
-
-  renderer.domElement.addEventListener('touchend', (e) => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId) lookTouchId = null;
-    }
-  });
-
-  document.getElementById('prompt-box').addEventListener('click', () => {
-    if (activeClerk) openDialogue(activeClerk);
-  });
-  mobileBtn.addEventListener('click', () => {
-    if (activeClerk) openDialogue(activeClerk);
-  });
-  document.getElementById('dlg-close-btn').addEventListener('click', closeDialogue);
-
-  // Dialogue & Transaction Logic
-  function getClerkReaction(clerkId) {
-    const tier = getFinancialTier();
-    if (tier === 'Delinquent Debtor') {
-      return '"Your debt ledger is flashing red across the district. Settle your balance before the hourly tick forecloses."';
-    }
-    if (tier === 'District Mogul') {
-      return '"Welcome back. Your liquidity and title holdings put you in the top percentile of Midtown."';
-    }
-    if (clerkId === 'bank') {
-      return '"Credit lines are open at 18% APR. Keep your debt-to-cash ratio under control."';
-    }
-    if (clerkId === 'bistro') {
-      return '"Hot rations restore 800 kcal immediately—don't let starvation drain your credit score."';
-    }
-    return '"All title transfers require full cash settlement plus a 10% municipal transfer tax."';
-  }
-
-  function openDialogue(clerk) {
-    dialogueOpen = true;
-    if (document.pointerLockElement) document.exitPointerLock();
-
-    document.getElementById('dlg-name').textContent = clerk.name;
-    document.getElementById('dlg-role').textContent = clerk.role;
-    document.getElementById('clerk-quote').textContent = getClerkReaction(clerk.id);
-
-    const prop = state.properties[state.activePropIdx];
-    const effectiveRent = prop.monopoly ? prop.baseRent * 2 : prop.baseRent;
-    const deedPanel = document.getElementById('deed-panel');
-    deedPanel.innerHTML = `
-      <div class="deed-row"><span>Active Parcel:</span><strong>${prop.name}</strong></div>
-      <div class="deed-row"><span>Title Holder:</span><strong>${prop.owner}</strong></div>
-      <div class="deed-row"><span>Purchase Price:</span><strong>$${prop.price} (+10% Tax)</strong></div>
-      <div class="deed-row"><span>Hourly Rent:</span><strong>$${effectiveRent} ${prop.monopoly ? '<span class="badge-monopoly">2x Monopoly</span>' : ''}</strong></div>
-    `;
-
-    const actions = document.getElementById('dlg-actions');
-    actions.innerHTML = '';
-
-    if (clerk.id === 'deed') {
-      const totalCost = Math.round(prop.price * 1.1);
-      const buyBtn = document.createElement('button');
-      buyBtn.className = 'btn btn-primary';
-      buyBtn.innerHTML = `<span>Buy ${prop.name}</span><span>-$${totalCost}</span>`;
-      buyBtn.onclick = () => {
-        if (prop.owner === 'You') return showToast('You already hold this deed.');
-        if (state.cash < totalCost) return showToast('Insufficient cash for purchase + 10% tax.');
-        state.cash -= totalCost;
-        prop.owner = 'You';
-        updateHUD();
-        showToast('Deed recorded! You now own ' + prop.name);
-        openDialogue(clerk);
-      };
-      actions.appendChild(buyBtn);
-
-      const switchBtn = document.createElement('button');
-      switchBtn.className = 'btn btn-warn';
-      switchBtn.innerHTML = `<span>Inspect Next District Parcel</span><span>Switch</span>`;
-      switchBtn.onclick = () => {
-        state.activePropIdx = (state.activePropIdx + 1) % state.properties.length;
-        openDialogue(clerk);
-      };
-      actions.appendChild(switchBtn);
-    } else if (clerk.id === 'bank') {
-      const loanBtn = document.createElement('button');
-      loanBtn.className = 'btn btn-warn';
-      loanBtn.innerHTML = `<span>Take Municipal Line of Credit</span><span>+$500 Cash / +$590 Debt</span>`;
-      loanBtn.onclick = () => {
-        if (state.debt >= 1500) return showToast('Credit cap reached ($1,500 max debt).');
-        state.cash += 500;
-        state.debt += 590;
-        updateHUD();
-        showToast('Approved: $500 disbursed ($590 added to debt).');
-        openDialogue(clerk);
-      };
-      actions.appendChild(loanBtn);
-
-      const repayBtn = document.createElement('button');
-      repayBtn.className = 'btn btn-primary';
-      repayBtn.innerHTML = `<span>Pay Down Principal Debt</span><span>-$250</span>`;
-      repayBtn.onclick = () => {
-        if (state.debt <= 0) return showToast('You have zero outstanding debt.');
-        const pay = Math.min(250, state.debt, state.cash);
-        if (pay <= 0) return showToast('Not enough cash to make a payment.');
-        state.cash -= pay;
-        state.debt -= pay;
-        state.credit = Math.min(850, state.credit + 10);
-        updateHUD();
-        showToast(`Paid $${pay} toward debt (+10 Credit).`);
-        openDialogue(clerk);
-      };
-      actions.appendChild(repayBtn);
-    } else if (clerk.id === 'bistro') {
-      const eatBtn = document.createElement('button');
-      eatBtn.className = 'btn btn-primary';
-      eatBtn.innerHTML = `<span>Buy Hot Survival Ration</span><span>-$45 / +800 kcal</span>`;
-      eatBtn.onclick = () => {
-        if (state.cash < 45) return showToast('Need $45 for a hot ration.');
-        state.cash -= 45;
-        state.calories = Math.min(3000, state.calories + 800);
-        updateHUD();
-        showToast('Consumed ration: +800 kcal.');
-        openDialogue(clerk);
-      };
-      actions.appendChild(eatBtn);
-
-      const rentBtn = document.createElement('button');
-      rentBtn.className = 'btn btn-danger';
-      rentBtn.innerHTML = `<span>Settle District Rent Assessment</span><span>-$${effectiveRent}</span>`;
-      rentBtn.onclick = () => {
-        if (prop.owner === 'You') return showToast('You own this parcel—no rent owed.');
-        if (state.cash < effectiveRent) return showToast('Insufficient cash to cover rent!');
-        state.cash -= effectiveRent;
-        updateHUD();
-        showToast(`Paid $${effectiveRent} rent to ${prop.owner}.`);
-        openDialogue(clerk);
-      };
-      actions.appendChild(rentBtn);
-    }
-
-    document.getElementById('dialogue-overlay').style.display = 'flex';
-  }
-
-  function closeDialogue() {
-    dialogueOpen = false;
-    document.getElementById('dialogue-overlay').style.display = 'none';
-  }
-
-  // Collision Check
-  function canMoveTo(nextPos) {
-    if (Math.abs(nextPos.x) > 46 || Math.abs(nextPos.z) > 46) return false;
-    const playerBox = new THREE.Box3(
-      new THREE.Vector3(nextPos.x - 0.42, 0.1, nextPos.z - 0.42),
-      new THREE.Vector3(nextPos.x + 0.42, 1.8, nextPos.z + 0.42)
-    );
-    for (const box of colliders) {
-      if (playerBox.intersectsBox(box)) return false;
-    }
-    return true;
-  }
-
-  // Animation Loop
-  const clock = new THREE.Clock();
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
-
-    if (!dialogueOpen) {
-      let forward = 0, right = 0;
-      if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
-      if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
-      if (keys['KeyD'] || keys['ArrowRight']) right += 1;
-      if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
-
-      forward -= joyVec.y;
-      right += joyVec.x;
-
-      if (forward !== 0 || right !== 0) {
-        const len = Math.hypot(forward, right);
-        if (len > 1) { forward /= len; right /= len; }
-        const speed = 7.2 * dt;
-        const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-        const dx = (-sinY * forward + cosY * right) * speed;
-        const dz = (-cosY * forward - sinY * right) * speed;
-
-        const tryX = camera.position.clone(); tryX.x += dx;
-        if (canMoveTo(tryX)) camera.position.x = tryX.x;
-
-        const tryZ = camera.position.clone(); tryZ.z += dz;
-        if (canMoveTo(tryZ)) camera.position.z = tryZ.z;
+    ]
+  },
+  {
+    id: "bank",
+    name: "FIRST MUNICIPAL BANK",
+    district: "FINANCIAL ROW",
+    clerk: "Loan Officer Mercer",
+    asset: "assets/bank.png",
+    color: 0x265c42,
+    pos: { x: 16, z: -12 },
+    palette: ["#1b4332", "#d8c9a8", "#52796f"],
+    dialogue: (s) => s.credit < 520
+      ? `"With a ${s.credit} credit score, the vault stays bolted unless you pay down that principal."`
+      : `"Your ledger is respectable. Need working capital for an acquisition, or paying down debt?"`,
+    hustles: [
+      {
+        title: "Pay Down Debt Principal ($500)",
+        meta: "-$500 Debt, +15 Credit Score, -8% Stress",
+        run: () => {
+          if (state.debt <= 0) return "You are completely debt-free!";
+          const pay = Math.min(500, state.debt);
+          if (!spendCash(pay)) return;
+          state.debt -= pay;
+          state.credit = clamp(state.credit + 15, 300, 850);
+          state.stress = clamp(state.stress - 8, 0, 100);
+          return `Paid $${pay} toward debt principal. Credit climbed +15!`;
+        }
+      },
+      {
+        title: "Take Commercial Bridge Loan (+$1,000 Cash)",
+        meta: "+$1,150 Debt, -10 Credit Score | Instant liquidity for deeds",
+        run: () => {
+          if (state.credit < 500) return "Loan denied: Credit score must be at least 500.";
+          state.cash += 1000;
+          state.debt += 1150;
+          state.credit = clamp(state.credit - 10, 300, 850);
+          return "Disbursed $1,000 bridge loan ($1,150 added to debt balance).";
+        }
+      },
+      {
+        title: "Restructure High-Interest Note ($200)",
+        meta: "Requires 600+ Credit | Slashes total debt by 15%",
+        run: () => {
+          if (state.credit < 600) return "Requires 600+ Credit Score to qualify for note restructuring.";
+          if (!spendCash(200)) return;
+          const shaved = Math.round(state.debt * 0.15);
+          state.debt = Math.max(0, state.debt - shaved);
+          return `Note restructured! Wiped out $${shaved} in accrued debt.`;
+        }
       }
-    }
-
-    // Check Zone & Nearest Clerk
-    let currentZone = 'Midtown Civic Plaza';
-    let nearest = null;
-    let bestDist = 4.2;
-
-    for (const c of clerks) {
-      if (c.zoneBounds.containsPoint(camera.position)) {
-        currentZone = c.role.split(' • ')[0];
+    ]
+  },
+  {
+    id: "diner",
+    name: "NEON DINER & BISTRO",
+    district: "LOWER EAST BLOCK",
+    clerk: "Mabel — Night-Shift Cook",
+    asset: "assets/bistro.png",
+    color: 0x9e3b33,
+    pos: { x: -20, z: 4 },
+    palette: ["#4a1c1a", "#e6b87d", "#8c4a3e"],
+    dialogue: (s) => s.calories < 45
+      ? `"You look half-starved, kid. Sit down before you faint on the sidewalk."`
+      : `"Coffee's hot, stew's thick, and half the precinct trades rumors in the back booth."`,
+    hustles: [
+      {
+        title: "Buy Groceries & Hot Meal ($40)",
+        meta: "+45% Calories, -12% Stress",
+        run: () => {
+          if (!spendCash(40)) return;
+          state.calories = clamp(state.calories + 45, 0, 100);
+          state.stress = clamp(state.stress - 12, 0, 100);
+          return "Stocked groceries and ate a hot plate (+45% Calories, -12% Stress).";
+        }
+      },
+      {
+        title: "Work Dishwashing Double-Shift (+$75)",
+        meta: "-25% Calories, +10% Stress | Reliable shift pay",
+        run: () => {
+          if (!useCalories(25)) return;
+          state.cash += 75;
+          state.stress = clamp(state.stress + 10, 0, 100);
+          return "Cleared the late-night rush in the kitchen (+$75 cash).";
+        }
+      },
+      {
+        title: "Buy Espresso & eavesdrop on Contractors ($18)",
+        meta: "+15% Calories, +10 Credit via contractor networking",
+        run: () => {
+          if (!spendCash(18)) return;
+          state.calories = clamp(state.calories + 15, 0, 100);
+          state.credit = clamp(state.credit + 6, 300, 850);
+          return "Strong espresso and solid leads from local union foremen.";
+        }
       }
-      const dist = camera.position.distanceTo(c.worldPos);
-      if (dist < bestDist) {
-        bestDist = dist;
-        nearest = c;
+    ]
+  },
+  {
+    id: "pawnshop",
+    name: "ATLAS PAWN & COLLATERAL",
+    district: "RUST BELT",
+    clerk: "Sal — Appraiser",
+    asset: "assets/pawn.png",
+    color: 0x7c5832,
+    pos: { x: 20, z: 4 },
+    palette: ["#38291a", "#c99e57", "#6e563a"],
+    dialogue: () => `"Everything in this city has a price tag—tools, watches, even defaulted chattel."`,
+    hustles: [
+      {
+        title: "Flip Refurbished Tools (+$110)",
+        meta: "-20% Calories, +12% Stress | Quick flip margin",
+        run: () => {
+          if (!useCalories(20)) return;
+          state.cash += 110;
+          state.stress = clamp(state.stress + 12, 0, 100);
+          return "Cleaned up a lot of power tools and flipped them for +$110.";
+        }
+      },
+      {
+        title: "Quick Collateral Advance (+$250 Cash)",
+        meta: "+$320 Debt, +15% Stress | No credit check",
+        run: () => {
+          state.cash += 250;
+          state.debt += 320;
+          state.stress = clamp(state.stress + 15, 0, 100);
+          return "Took $250 instant pawn advance ($320 added to debt).";
+        }
       }
-    }
-
-    document.getElementById('hud-zone').textContent = currentZone;
-    activeClerk = nearest;
-
-    const promptBox = document.getElementById('prompt-box');
-    if (activeClerk && !dialogueOpen) {
-      promptBox.textContent = `[E] Speak with ${activeClerk.name}`;
-      promptBox.style.display = 'block';
-      mobileBtn.style.display = 'flex';
-    } else {
-      promptBox.style.display = 'none';
-      mobileBtn.style.display = 'none';
-    }
-
-    renderer.render(scene, camera);
+    ]
+  },
+  {
+    id: "union_hall",
+    name: "TRADES & UNION HALL",
+    district: "INDUSTRIAL WARD",
+    clerk: "Foreman Briggs",
+    asset: "assets/union.png",
+    color: 0x4b5563,
+    pos: { x: -15, z: 18 },
+    palette: ["#252b33", "#c2b28f", "#5b6777"],
+    dialogue: () => `"Apex LLC cuts corners with non-union crews. Stick with us and your buildings stay standing."`,
+    hustles: [
+      {
+        title: "Take Day-Labor Dispatch (+$140)",
+        meta: "-30% Calories, +12% Stress | High daily wage",
+        run: () => {
+          if (!useCalories(30)) return;
+          state.cash += 140;
+          state.stress = clamp(state.stress + 12, 0, 100);
+          return "Completed a full day on the wiring crew (+$140 cash).";
+        }
+      },
+      {
+        title: "Hire Union Crew to Rehab Property ($220)",
+        meta: "Requires 1+ Deed | -20% Stress, +15 Credit Score",
+        run: () => {
+          if (state.deeds < 1) return "You need at least 1 Deed to dispatch a rehab crew.";
+          if (!spendCash(220)) return;
+          state.stress = clamp(state.stress - 20, 0, 100);
+          state.credit = clamp(state.credit + 15, 300, 850);
+          setNews("REHAB COMPLETE: Tenant union applauds upgrades on local independent property.");
+          return "Your property passed inspection with flying colors (+15 Credit, -20% Stress).";
+        }
+      }
+    ]
+  },
+  {
+    id: "clinic",
+    name: "ST. JUDE FREE CLINIC",
+    district: "SOUTH SIDE",
+    clerk: "Dr. Elena Alvarez",
+    asset: "assets/clinic.png",
+    color: 0x3a6ea5,
+    pos: { x: 15, z: 18 },
+    palette: ["#1f3a52", "#e4dfd3", "#6497b1"],
+    dialogue: (s) => s.stress > 70
+      ? `"Your blood pressure is through the roof. No deed in this city is worth a heart attack."`
+      : `"Take a breath. Exhaustion makes landlords sign bad contracts."`,
+    hustles: [
+      {
+        title: "Stress Recovery & Checkup ($50)",
+        meta: "-35% Stress, +10% Calories",
+        run: () => {
+          if (!spendCash(50)) return;
+          state.stress = clamp(state.stress - 35, 0, 100);
+          state.calories = clamp(state.calories + 10, 0, 100);
+          return "Checkup and rest therapy cut your Stress by 35%.";
+        }
+      },
+      {
+        title: "Volunteer Community Shift (Free)",
+        meta: "-15% Stress, +8 Credit Score | Goodwill in the ward",
+        run: () => {
+          if (!useCalories(10)) return;
+          state.stress = clamp(state.stress - 15, 0, 100);
+          state.credit = clamp(state.credit + 8, 300, 850);
+          return "Helping organize medical supplies cleared your head (+8 Credit, -15% Stress).";
+        }
+      }
+    ]
+  },
+  {
+    id: "brownstone",
+    name: "THE BROWNSTONE (HOME)",
+    district: "RESIDENTIAL ROW",
+    clerk: "Your Desk & Ledger",
+    asset: "assets/home.png",
+    color: 0x6b4226,
+    pos: { x: 0, z: 22 },
+    palette: ["#2e1d12", "#d8c39e", "#7f5539"],
+    dialogue: (s) => `"Rent is $${s.rentAmount} due in ${s.rentDaysLeft} day(s). Balance your ledger before you turn in."`,
+    hustles: [
+      {
+        title: "Sleep & Advance to Next Day (+1d)",
+        meta: "Collects Deed Rent (+$95/deed), applies daily interest, recovers -15% Stress",
+        run: () => {
+          advanceDay();
+          return `Slept until Day ${state.day}. Ledger updated!`;
+        }
+      },
+      {
+        title: "Pay Rent Early ($" + state.rentAmount + ")",
+        meta: "Resets 4-day rent clock, +10 Credit Score",
+        run: () => {
+          if (!spendCash(state.rentAmount)) return;
+          state.rentDaysLeft = 4;
+          state.credit = clamp(state.credit + 10, 300, 850);
+          return `Paid $${state.rentAmount} rent early! Landlord clock reset to 4 days.`;
+        }
+      }
+    ]
   }
+];
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+// ==================== DYNAMIC CITY EVENTS ====================
+const CITY_EVENTS = [
+  {
+    title: "APEX LLC RENT SQUEEZE",
+    news: "APEX LLC now controls half the Rust Belt — neighborhood rents spiked!",
+    desc: "Apex LLC aggressively bought out neighboring blocks. Your rent rose by +$40 unless shielded by an LLC!",
+    apply: () => {
+      if (state.perk === "LLC") {
+        showEvent("LLC SHIELD HELD!", "Apex LLC tried to hike district fees, but your LLC structure blocked the pass-through!");
+      } else {
+        state.rentAmount += 40;
+        state.stress = clamp(state.stress + 10, 0, 100);
+        showEvent("APEX LLC RENT SQUEEZE", "Apex LLC hiked local leases! Your rent increased by +$40.");
+      }
+      setNews("Apex LLC now controls the Rust Belt — Rent day approaching!");
+    }
+  },
+  {
+    title: "MUNICIPAL TAX REBATE",
+    news: "City Council approves small-holder rehabilitation tax rebate!",
+    desc: "Local property owners receive $120 per held deed (or $90 relief grant).",
+    apply: () => {
+      const payout = state.deeds > 0 ? state.deeds * 120 : 90;
+      state.cash += payout;
+      showEvent("MUNICIPAL TAX REBATE", `City Treasury credited +$${payout} to your ledger!`);
+      setNews(`TREASURY: Small landlords receive +$${payout} in municipal rebate checks.`);
+    }
+  },
+  {
+    title: "COLLECTION AGENCY AUDIT",
+    news: "Aggressive collection sweeps reported across Financial Row.",
+    desc: "Creditors added $150 in late-fee penalties unless your Credit is 620+.",
+    apply: () => {
+      if (state.credit >= 620) {
+        showEvent("AUDIT PASSED", "Your strong credit rating blocked creditor penalty fees!");
+      } else {
+        state.debt += 150;
+        state.stress = clamp(state.stress + 12, 0, 100);
+        showEvent("COLLECTION PENALTY", "Creditors tacked +$150 onto your debt balance (+12% Stress).");
+      }
+      setNews("FINANCE: Collection agencies tighten terms on borrowers below 620 credit.");
+    }
+  },
+  {
+    title: "BLOCK PARTY & TENANT SOLIDARITY",
+    news: "Tenants organize neighborhood clean-up across Lower East Block!",
+    desc: "Community morale lifts: -18% Stress and +15% Calories from shared food.",
+    apply: () => {
+      state.stress = clamp(state.stress - 18, 0, 100);
+      state.calories = clamp(state.calories + 15, 0, 100);
+      showEvent("TENANT SOLIDARITY", "Neighborhood block dinner restored +15% Calories and cut Stress by 18%!");
+      setNews("COMMUNITY: Lower East Block hosts neighborhood solidarity supper.");
+    }
+  },
+  {
+    title: "SUBWAY TRANSIT STRIKE",
+    news: "Transit strike slows commuter traffic — street hustle payouts surge!",
+    desc: "Locals stay on foot in the plaza: +$110 windfall cash.",
+    apply: () => {
+      state.cash += 110;
+      showEvent("TRANSIT STRIKE WINDFALL", "Foot traffic surged in Midtown Plaza — you pocketed +$110 in local trade!");
+      setNews("TRANSIT: Commuters flood Midtown Plaza during morning rail strike.");
+    }
+  }
+];
 
+// ==================== HELPERS ====================
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+function spendCash(amt) {
+  if (state.cash < amt) {
+    showEvent("INSUFFICIENT CASH", `You need $${amt}, but only have $${state.cash}.`);
+    return false;
+  }
+  state.cash -= amt;
+  return true;
+}
+
+function useCalories(amt) {
+  if (state.calories < amt) {
+    showEvent("TOO EXHAUSTED", `Need ${amt}% Calories for that hustle. Grab food at the Neon Diner!`);
+    return false;
+  }
+  state.calories -= amt;
+  return true;
+}
+
+function setNews(txt) {
+  document.getElementById("news-text").textContent = txt;
+}
+
+let eventTimeout;
+function showEvent(title, desc) {
+  const el = document.getElementById("event-banner");
+  document.getElementById("event-title").textContent = title;
+  document.getElementById("event-desc").textContent = desc;
+  el.style.display = "block";
+  clearTimeout(eventTimeout);
+  eventTimeout = setTimeout(() => { el.style.display = "none"; }, 4800);
   updateHUD();
-  animate();
-})();
+}
+
+function triggerRandomEvent(force = false) {
+  const ev = CITY_EVENTS[Math.floor(Math.random() * CITY_EVENTS.length)];
+  ev.apply();
+}
+
+function advanceDay() {
+  state.day += 1;
+  state.rentDaysLeft -= 1;
+
+  // Passive Deed Income
+  const deedIncome = state.deeds * 95;
+  if (deedIncome > 0) {
+    state.cash += deedIncome;
+  }
+
+  // Daily Debt Interest (lower if LLC)
+  const rate = state.perk === "LLC" ? 0.015 : 0.03;
+  const interest = Math.round(state.debt * rate);
+  state.debt += interest;
+
+  // Daily Calorie burn & Sleep recovery
+  state.calories = clamp(state.calories - 15, 5, 100);
+  state.stress = clamp(state.stress - 10, 0, 100);
+
+  // Rent Check
+  if (state.rentDaysLeft <= 0) {
+    if (state.cash >= state.rentAmount) {
+      state.cash -= state.rentAmount;
+      state.rentDaysLeft = 4;
+      showEvent(`DAY ${state.day} — RENT PAID`, `Paid $${state.rentAmount} rent. Deed income: +$${deedIncome}.`);
+    } else {
+      const shortfall = state.rentAmount - state.cash;
+      state.cash = 0;
+      state.debt += shortfall + 75;
+      state.credit = clamp(state.credit - 25, 300, 850);
+      state.rentDaysLeft = 4;
+      showEvent(`DAY ${state.day} — MISSED RENT!`, `Unpaid rent + $75 penalty added to debt! Credit dropped -25.`);
+    }
+  } else {
+    showEvent(`DAY ${state.day} DAWN LEDGER`, `Deed Income: +$${deedIncome} | Debt Interest: +$${interest}`);
+  }
+
+  if (Math.random() < 0.55) {
+    setTimeout(() => triggerRandomEvent(), 1400);
+  }
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById("stat-day").textContent = state.day;
+  document.getElementById("stat-cash").textContent = "$" + state.cash.toLocaleString();
+  document.getElementById("stat-debt").textContent = "$" + state.debt.toLocaleString();
+  document.getElementById("stat-credit").textContent = state.credit;
+  document.getElementById("stat-cal").textContent = state.calories + "%";
+  document.getElementById("bar-cal").style.width = state.calories + "%";
+  document.getElementById("stat-stress").textContent = state.stress + "%";
+  document.getElementById("bar-stress").style.width = state.stress + "%";
+  document.getElementById("stat-deeds").textContent = `${state.deeds} / ${state.maxDeeds}`;
+  document.getElementById("stat-rent").textContent = `$${state.rentAmount} in ${state.rentDaysLeft}d`;
+  document.getElementById("stat-perk").textContent = state.perk;
+}
+
+// ==================== PROCEDURAL COMIC ILLUSTRATION FALLBACK ====================
+function drawComicInterior(b) {
+  const c = document.createElement("canvas");
+  c.width = 760;
+  c.height = 420;
+  const ctx = c.getContext("2d");
+
+  // Warm comic backdrop
+  ctx.fillStyle = b.palette[0];
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Back wall paneling
+  ctx.fillStyle = b.palette[1];
+  ctx.fillRect(30, 26, c.width - 60, 260);
+  ctx.strokeStyle = "#14111d";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(30, 26, c.width - 60, 260);
+
+  // Window / Shelving details
+  ctx.fillStyle = b.palette[2];
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(60 + i * 165, 55, 130, 125);
+    ctx.strokeRect(60 + i * 165, 55, 130, 125);
+  }
+
+  // Hanging Sign
+  ctx.fillStyle = "#f3ead3";
+  ctx.fillRect(210, 14, 340, 42);
+  ctx.strokeRect(210, 14, 340, 42);
+  ctx.fillStyle = "#14111d";
+  ctx.font = "900 20px Courier New";
+  ctx.textAlign = "center";
+  ctx.fillText(b.name, 380, 41);
+
+  // Illustrated Clerk Silhouette in Fedora/Vest
+  ctx.fillStyle = "#e8c39e";
+  ctx.beginPath();
+  ctx.arc(380, 185, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Hat / Visor
+  ctx.fillStyle = "#221c16";
+  ctx.fillRect(336, 152, 88, 12);
+  ctx.fillRect(350, 130, 60, 24);
+
+  // Eyes
+  ctx.fillStyle = "#14111d";
+  ctx.beginPath();
+  ctx.arc(368, 182, 4, 0, Math.PI * 2);
+  ctx.arc(392, 182, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Suit Torso
+  ctx.fillStyle = "#2b2520";
+  ctx.fillRect(325, 220, 110, 90);
+  ctx.strokeRect(325, 220, 110, 90);
+
+  // Foreground Counter
+  ctx.fillStyle = "#6e472b";
+  ctx.fillRect(20, 286, c.width - 40, 114);
+  ctx.strokeRect(20, 286, c.width - 40, 114);
+
+  // Stacked Ledgers / Papers on Counter
+  ctx.fillStyle = "#f3ead3";
+  ctx.fillRect(90, 266, 95, 22);
+  ctx.strokeRect(90, 266, 95, 22);
+  ctx.fillRect(565, 262, 105, 26);
+  ctx.strokeRect(565, 262, 105, 26);
+
+  return c;
+}
+
+// ==================== 2D INTERIOR MODAL ====================
+function openInterior(b) {
+  state.activeBuilding = b;
+  document.getElementById("int-title").textContent = b.name;
+  document.getElementById("int-district").textContent = b.district;
+  document.getElementById("int-clerk").textContent = b.clerk;
+  document.getElementById("int-dialogue").textContent = b.dialogue(state);
+
+  // Load real PNG from assets/ if available, else render comic canvas
+  const artWrap = document.getElementById("scene-art-container");
+  artWrap.innerHTML = "";
+  const img = new Image();
+  img.src = b.asset;
+  img.onload = () => artWrap.appendChild(img);
+  img.onerror = () => artWrap.appendChild(drawComicInterior(b));
+
+  // Render District Mini-Map
+  const mapEl = document.getElementById("district-map");
+  mapEl.innerHTML = "";
+  BUILDINGS.forEach(item => {
+    const btn = document.createElement("button");
+    btn.className = "map-node" + (item.id === b.id ? " active" : "");
+    btn.textContent = item.name.split(":")[0];
+    btn.onclick = () => {
+      playerGroup.position.set(item.pos.x, 0, item.pos.z + 5.5);
+      openInterior(item);
+    };
+    mapEl.appendChild(btn);
+  });
+
+  // Render Hustle Buttons
+  const listEl = document.getElementById("hustle-list");
+  listEl.innerHTML = "";
+  b.hustles.forEach(h => {
+    const btn = document.createElement("button");
+    btn.className = "hustle-btn";
+    btn.innerHTML = `<div class="hustle-title">${h.title}</div><div class="hustle-meta">${h.meta}</div>`;
+    btn.onclick = () => {
+      const res = h.run();
+      updateHUD();
+      if (res) {
+        document.getElementById("int-dialogue").textContent = `"${res}"`;
+      }
+    };
+    listEl.appendChild(btn);
+  });
+
+  document.getElementById("interior-modal").style.display = "flex";
+}
+
+function closeInterior() {
+  state.activeBuilding = null;
+  document.getElementById("interior-modal").style.display = "none";
+}
+
+function enterNearbyBuilding() {
+  if (state.nearbyBuilding && !state.activeBuilding) {
+    openInterior(state.nearbyBuilding);
+  }
+}
+
+// ==================== THREE.JS 3D PLAZA WORLD ====================
+const container = document.getElementById("canvas-container");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x181c2b);
+scene.fog = new THREE.FogExp2(0x181c2b, 0.015);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+container.appendChild(renderer.domElement);
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xffe8c2, 0x262b40, 0.85);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xffcf87, 0.95);
+dirLight.position.set(22, 38, 24);
+dirLight.castShadow = true;
+scene.add(dirLight);
+
+// Plaza Asphalt & Sidewalks
+const groundGeo = new THREE.PlaneGeometry(110, 110);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x2b3040, roughness: 0.9 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Crosswalk & Plaza Trim
+const plazaMat = new THREE.MeshStandardMaterial({ color: 0x3b4254 });
+const centerPlaza = new THREE.Mesh(new THREE.BoxGeometry(28, 0.12, 28), plazaMat);
+scene.add(centerPlaza);
+
+// Helper for 3D Building Sign Texture
+function makeSignTexture(text) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 96;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#1a1512";
+  ctx.fillRect(0, 0, 512, 96);
+  ctx.strokeStyle = "#e09f3e";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 504, 88);
+  ctx.fillStyle = "#f3ead3";
+  ctx.font = "900 30px Courier New";
+  ctx.textAlign = "center";
+  ctx.fillText(text, 256, 58);
+  return new THREE.CanvasTexture(c);
+}
+
+// Spawn 8 Buildings + Glowing Doorway Rings
+const doorTriggers = [];
+BUILDINGS.forEach(b => {
+  const group = new THREE.Group();
+  group.position.set(b.pos.x, 0, b.pos.z);
+
+  // Building Body
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(8.5, 6.2, 7.2),
+    new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.75 })
+  );
+  body.position.y = 3.1;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  // Roof Cornice
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(9.1, 0.6, 7.8),
+    new THREE.MeshStandardMaterial({ color: 0x1e1a18 })
+  );
+  roof.position.y = 6.4;
+  group.add(roof);
+
+  // Illuminated Signboard
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.2, 1.35),
+    new THREE.MeshBasicMaterial({ map: makeSignTexture(b.name) })
+  );
+  sign.position.set(0, 4.9, 3.66);
+  group.add(sign);
+
+  // Doorway Frame
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 3.0, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0x14111d })
+  );
+  door.position.set(0, 1.5, 3.62);
+  group.add(door);
+
+  // Glowing Golden Portal Ring on Sidewalk
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.1, 1.45, 32),
+    new THREE.MeshBasicMaterial({ color: 0xe09f3e, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 0.08, 4.9);
+  group.add(ring);
+
+  scene.add(group);
+  doorTriggers.push({
+    building: b,
+    worldPos: new THREE.Vector3(b.pos.x, 0, b.pos.z + 4.9),
+    ring
+  });
+});
+
+// Street Lamps around the Plaza
+[[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(([lx, lz]) => {
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.16, 5.2),
+    new THREE.MeshStandardMaterial({ color: 0x1c1c24 })
+  );
+  pole.position.set(lx, 2.6, lz);
+  scene.add(pole);
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.35, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffd166 })
+  );
+  bulb.position.set(lx, 5.3, lz);
+  scene.add(bulb);
+});
+
+// Player Character (Trenchcoat & Fedora Avatar)
+const playerGroup = new THREE.Group();
+const coat = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.45, 0.62, 1.75, 16),
+  new THREE.MeshStandardMaterial({ color: 0x6b5b4b })
+);
+coat.position.y = 0.9;
+coat.castShadow = true;
+playerGroup.add(coat);
+
+const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.36, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xf1d3b3 })
+);
+head.position.y = 2.02;
+playerGroup.add(head);
+
+const brim = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.58, 0.58, 0.07, 18),
+  new THREE.MeshStandardMaterial({ color: 0x26201b })
+);
+brim.position.y = 2.26;
+playerGroup.add(brim);
+
+const crown = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.34, 0.38, 0.32, 18),
+  new THREE.MeshStandardMaterial({ color: 0x26201b })
+);
+crown.position.y = 2.42;
+playerGroup.add(crown);
+
+scene.add(playerGroup);
+
+// ==================== INPUT & CAMERA ====================
+const keys = {};
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "KeyE") enterNearbyBuilding();
+  if (e.code === "Escape") closeInterior();
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+let camYaw = 0;
+let isDragging = false;
+let prevX = 0;
+window.addEventListener("mousedown", e => { isDragging = true; prevX = e.clientX; });
+window.addEventListener("mouseup", () => { isDragging = false; });
+window.addEventListener("mousemove", e => {
+  if (isDragging && !state.activeBuilding) {
+    camYaw -= (e.clientX - prevX) * 0.006;
+    prevX = e.clientX;
+  }
+});
+
+// Mobile Joystick
+let joyVec = { x: 0, z: 0 };
+const joyEl = document.getElementById("mobile-joystick");
+const knobEl = document.getElementById("joystick-knob");
+joyEl.addEventListener("touchmove", e => {
+  e.preventDefault();
+  const rect = joyEl.getBoundingClientRect();
+  const t = e.touches[0];
+  const dx = clamp((t.clientX - (rect.left + 52)) / 36, -1, 1);
+  const dz = clamp((t.clientY - (rect.top + 52)) / 36, -1, 1);
+  joyVec = { x: dx, z: dz };
+  knobEl.style.transform = `translate(${dx * 26}px, ${dz * 26}px)`;
+}, { passive: false });
+joyEl.addEventListener("touchend", () => {
+  joyVec = { x: 0, z: 0 };
+  knobEl.style.transform = "translate(0px, 0px)";
+});
+
+// ==================== GAME LOOP ====================
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (!state.activeBuilding) {
+    let moveX = joyVec.x;
+    let moveZ = joyVec.z;
+    if (keys["KeyW"] || keys["ArrowUp"]) moveZ -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"]) moveZ += 1;
+    if (keys["KeyA"] || keys["ArrowLeft"]) moveX -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) moveX += 1;
+
+    if (moveX !== 0 || moveZ !== 0) {
+      const len = Math.hypot(moveX, moveZ);
+      moveX /= len;
+      moveZ /= len;
+
+      const sin = Math.sin(camYaw);
+      const cos = Math.cos(camYaw);
+      const wx = moveX * cos + moveZ * sin;
+      const wz = -moveX * sin + moveZ * cos;
+
+      const speed = 10.5;
+      playerGroup.position.x = clamp(playerGroup.position.x + wx * speed * dt, -34, 34);
+      playerGroup.position.z = clamp(playerGroup.position.z + wz * speed * dt, -34, 34);
+      playerGroup.rotation.y = Math.atan2(wx, wz);
+    }
+
+    // Check Doorway Proximity
+    let found = null;
+    doorTriggers.forEach(t => {
+      t.ring.scale.setScalar(1 + Math.sin(performance.now() * 0.005) * 0.08);
+      if (playerGroup.position.distanceTo(t.worldPos) < 2.6) {
+        found = t.building;
+      }
+    });
+    state.nearbyBuilding = found;
+    const promptEl = document.getElementById("door-prompt");
+    if (found) {
+      promptEl.textContent = `[E] Enter ${found.name}`;
+      promptEl.style.display = "block";
+    } else {
+      promptEl.style.display = "none";
+    }
+  }
+
+  // Smooth 3rd-Person Camera Follow
+  const camDist = 11.5;
+  const camHeight = 6.2;
+  const targetCamX = playerGroup.position.x + Math.sin(camYaw) * camDist;
+  const targetCamZ = playerGroup.position.z + Math.cos(camYaw) * camDist;
+  camera.position.lerp(new THREE.Vector3(targetCamX, camHeight, targetCamZ), 0.14);
+  camera.lookAt(playerGroup.position.x, 1.8, playerGroup.position.z);
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+updateHUD();
+animate();
 </script>
 </body>
 </html>
