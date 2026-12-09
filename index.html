@@ -2,1202 +2,794 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Deed & Debt — 3D Walkable City Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Deed & Debt — 3D Municipal Survival Prototype</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: #090d16;
-    color: #f1f5f9;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    overflow: hidden;
-    user-select: none;
-  }
-  #canvas-container {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-  }
-  /* Top HUD */
-  #hud-top {
-    position: fixed;
-    top: 14px;
-    left: 14px;
-    right: 14px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    z-index: 10;
-    pointer-events: none;
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body { overflow: hidden; background: #0e131b; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #f1f5f9; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud {
+    position: fixed; top: 12px; left: 12px; right: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+    gap: 10px; pointer-events: none; z-index: 10;
   }
   .hud-card {
-    background: rgba(15, 23, 42, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    backdrop-filter: blur(8px);
-    padding: 10px 14px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    pointer-events: auto;
+    background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
     box-shadow: 0 8px 24px rgba(0,0,0,0.45);
   }
-  .stat { display: flex; flex-direction: column; }
+  .hud-stats { display: flex; gap: 16px; flex-wrap: wrap; }
+  .stat-item { display: flex; flex-direction: column; }
   .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }
-  .stat-val { font-size: 15px; font-weight: 700; }
-  .val-cash { color: #34d399; }
-  .val-debt { color: #f87171; }
-  .val-net { color: #60a5fa; }
-  .val-energy { color: #fbbf24; }
-  .tier-badge {
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .tier-Tycoon { background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid #f59e0b; }
-  .tier-Good { background: rgba(52, 211, 153, 0.18); color: #34d399; border: 1px solid #10b981; }
-  .tier-Subprime { background: rgba(251, 146, 60, 0.2); color: #fb923c; border: 1px solid #f97316; }
-  .tier-Delinquent { background: rgba(239, 68, 68, 0.25); color: #f87171; border: 1px solid #ef4444; }
+  .stat-val { font-size: 15px; font-weight: 700; color: #f8fafc; margin-top: 2px; }
+  .stat-val.cash { color: #34d399; }
+  .stat-val.debt { color: #f87171; }
+  .stat-val.tier { color: #fbbf24; }
 
-  .hud-btn {
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #475569;
-    padding: 7px 12px;
-    border-radius: 7px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
+  #location-pill {
+    font-size: 13px; font-weight: 600; color: #e2e8f0;
+    display: flex; align-items: center; gap: 8px;
   }
-  .hud-btn:hover { background: #334155; border-color: #94a3b8; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; }
 
-  /* Center Crosshair & Interaction Prompt */
   #crosshair {
-    position: fixed;
-    top: 50%; left: 50%;
-    width: 6px; height: 6px;
-    margin: -3px 0 0 -3px;
-    background: rgba(255,255,255,0.65);
-    border-radius: 50%;
-    z-index: 8;
-    pointer-events: none;
-  }
-  #interact-prompt {
-    position: fixed;
-    bottom: 110px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.92);
-    border: 1px solid #38bdf8;
-    color: #f8fafc;
-    padding: 10px 18px;
-    border-radius: 999px;
-    font-size: 14px;
-    font-weight: 600;
-    z-index: 12;
-    display: none;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
-  }
-  #interact-prompt kbd {
-    background: #0284c7;
-    color: #fff;
-    padding: 2px 7px;
-    border-radius: 4px;
-    margin-right: 6px;
-    font-family: inherit;
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.65);
+    pointer-events: none; z-index: 5;
   }
 
-  /* Controls Footer */
+  #prompt-box {
+    position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92); border: 1px solid #38bdf8;
+    color: #f8fafc; padding: 10px 18px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; display: none; z-index: 15;
+    cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  }
+
   #controls-hint {
-    position: fixed;
-    bottom: 14px;
-    left: 14px;
-    background: rgba(15, 23, 42, 0.82);
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    padding: 8px 14px;
-    border-radius: 8px;
-    font-size: 12px;
-    color: #cbd5e1;
-    z-index: 10;
-  }
-  #controls-hint strong { color: #38bdf8; }
-
-  /* Toast Notification */
-  #toast {
-    position: fixed;
-    top: 76px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid #10b981;
-    color: #ecfdf5;
-    padding: 9px 18px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    z-index: 30;
-    display: none;
+    position: fixed; bottom: 12px; left: 12px;
+    font-size: 11px; color: #94a3b8; background: rgba(15, 23, 42, 0.72);
+    padding: 6px 10px; border-radius: 6px; pointer-events: none; z-index: 8;
   }
 
-  /* Clerk Dialogue Modal (UMG WBP_ClerkDialogue Replica) */
-  #dialogue-modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.65);
-    backdrop-filter: blur(4px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    z-index: 25;
+  /* Mobile Touch Controls */
+  #joystick-zone {
+    position: fixed; bottom: 24px; left: 24px; width: 116px; height: 116px;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+    border: 1.5px solid rgba(255, 255, 255, 0.22); z-index: 14; touch-action: none;
   }
-  .dialogue-box {
-    width: 540px;
-    max-width: 94vw;
-    background: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 14px;
-    padding: 22px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+  #joystick-knob {
+    position: absolute; top: 36px; left: 36px; width: 44px; height: 44px;
+    border-radius: 50%; background: rgba(56, 189, 248, 0.75);
+    border: 2px solid #e0f2fe; pointer-events: none;
   }
-  .clerk-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    border-bottom: 1px solid #1e293b;
-    padding-bottom: 12px;
+  #mobile-action-btn {
+    position: fixed; bottom: 38px; right: 24px; width: 68px; height: 68px;
+    border-radius: 50%; background: rgba(16, 185, 129, 0.85);
+    border: 2px solid #d1fae5; color: #fff; font-weight: 800; font-size: 14px;
+    display: none; align-items: center; justify-content: center; z-index: 14;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  }
+
+  /* Dialogue Modal */
+  #dialogue-overlay {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px; z-index: 30; backdrop-filter: blur(4px);
+  }
+  #dialogue-card {
+    background: #0f172a; border: 1px solid #334155; border-radius: 14px;
+    width: 100%; max-width: 480px; overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+  }
+  #dialogue-banner-wrap {
+    width: 100%; height: 120px; background: linear-gradient(135deg, #1e293b, #0f172a);
+    position: relative; border-bottom: 1px solid #1e293b; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #dialogue-banner-img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+  #dialogue-banner-fallback {
+    font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #94a3b8; font-weight: 700; display: none;
+  }
+  .dialogue-body { padding: 18px; }
+  .clerk-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  #clerk-emblem-img {
+    width: 42px; height: 42px; border-radius: 8px; object-fit: cover;
+    border: 1px solid #475569; background: #1e293b; flex-shrink: 0;
+  }
+  #clerk-emblem-fallback {
+    width: 42px; height: 42px; border-radius: 8px; background: #1e293b;
+    border: 1px solid #475569; display: none; align-items: center; justify-content: center;
+    font-weight: 800; color: #fbbf24; font-size: 14px; flex-shrink: 0;
+  }
+  .clerk-name { font-size: 17px; font-weight: 700; color: #f8fafc; }
+  .clerk-role { font-size: 12px; color: #38bdf8; }
+  #clerk-quote {
+    background: #1e293b; border-left: 3px solid #fbbf24; padding: 10px 12px;
+    border-radius: 6px; font-size: 13.5px; line-height: 1.45; color: #e2e8f0;
     margin-bottom: 14px;
   }
-  .clerk-name { font-size: 18px; font-weight: 700; color: #f8fafc; }
-  .clerk-role { font-size: 12px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
-  .clerk-quote {
-    background: #1e293b;
-    border-left: 3px solid #38bdf8;
-    padding: 12px 14px;
-    border-radius: 6px;
-    font-size: 14px;
-    line-height: 1.5;
-    color: #e2e8f0;
-    margin-bottom: 16px;
-    font-style: italic;
+  #deed-panel {
+    background: rgba(30, 41, 59, 0.65); border: 1px solid #334155;
+    border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 13px;
   }
-  /* Live Property Deed Card */
-  .deed-card {
-    background: #111827;
-    border: 1px solid #374151;
-    border-radius: 10px;
-    padding: 14px;
-    margin-bottom: 16px;
+  .deed-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .deed-row:last-child { margin-bottom: 0; }
+  .badge-monopoly {
+    background: #f59e0b; color: #0f172a; font-weight: 800; font-size: 10px;
+    padding: 2px 6px; border-radius: 4px; text-transform: uppercase;
   }
-  .deed-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
+  .action-list { display: flex; flex-direction: column; gap: 8px; }
+  .btn {
+    width: 100%; padding: 11px 14px; border-radius: 8px; border: none;
+    font-size: 13.5px; font-weight: 700; cursor: pointer; text-align: left;
+    display: flex; justify-content: space-between; align-items: center;
   }
-  .deed-title { font-weight: 700; font-size: 15px; color: #f9fafb; }
-  .monopoly-badge {
-    background: rgba(245, 158, 11, 0.2);
-    border: 1px solid #f59e0b;
-    color: #fbbf24;
-    font-size: 11px;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 999px;
-  }
-  .deed-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    font-size: 13px;
-    color: #cbd5e1;
-  }
-  .deed-grid span strong { color: #f8fafc; }
-  .lot-selector {
-    width: 100%;
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #475569;
-    padding: 8px 10px;
-    border-radius: 7px;
-    margin-bottom: 12px;
-    font-size: 13px;
-  }
-  .loan-input {
-    width: 100%;
-    background: #1e293b;
-    color: #f8fafc;
-    border: 1px solid #475569;
-    padding: 9px 12px;
-    border-radius: 7px;
-    margin-bottom: 12px;
-    font-size: 14px;
-  }
-  .action-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .btn-primary {
-    flex: 1;
-    background: #059669;
-    color: #fff;
-    border: none;
-    padding: 11px 14px;
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .btn-primary:hover { background: #10b981; }
-  .btn-primary:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-  .btn-secondary {
-    flex: 1;
-    background: #2563eb;
-    color: #fff;
-    border: none;
-    padding: 11px 14px;
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .btn-secondary:hover { background: #3b82f6; }
-  .btn-secondary:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-  .btn-close {
-    background: #1e293b;
-    color: #cbd5e1;
-    border: 1px solid #475569;
-    padding: 11px 16px;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  .btn-close:hover { background: #334155; }
-  #rpc-status {
-    margin-top: 10px;
-    font-size: 12px;
-    min-height: 18px;
-    font-weight: 600;
-  }
-  #webgl-error {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: #090d16;
-    color: #f87171;
-    padding: 40px;
-    z-index: 100;
-    text-align: center;
+  .btn-primary { background: #10b981; color: #022c22; }
+  .btn-primary:hover { background: #34d399; }
+  .btn-warn { background: #f59e0b; color: #1c1917; }
+  .btn-warn:hover { background: #fbbf24; }
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-danger:hover { background: #f87171; }
+  .btn-close { background: #334155; color: #f1f5f9; justify-content: center; margin-top: 6px; }
+  .btn-close:hover { background: #475569; }
+  #toast {
+    position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; border: 1px solid #34d399; color: #ecfdf5;
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    display: none; z-index: 40; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   }
 </style>
 </head>
 <body>
 
-<div id="webgl-error">
-  <h2>3D Renderer Unavailable</h2>
-  <p style="margin-top:10px;color:#cbd5e1;">Please open this file in a modern desktop browser (Chrome, Edge, Firefox, or Safari) with WebGL enabled.</p>
+<div id="hud">
+  <div class="hud-card hud-stats">
+    <div class="stat-item"><span class="stat-label">Cash</span><span class="stat-val cash" id="hud-cash">$1,500</span></div>
+    <div class="stat-item"><span class="stat-label">Debt</span><span class="stat-val debt" id="hud-debt">$0</span></div>
+    <div class="stat-item"><span class="stat-label">Calories</span><span class="stat-val" id="hud-cal">2,000 kcal</span></div>
+    <div class="stat-item"><span class="stat-label">Credit</span><span class="stat-val" id="hud-credit">680</span></div>
+    <div class="stat-item"><span class="stat-label">Standing</span><span class="stat-val tier" id="hud-tier">Solvent Citizen</span></div>
+  </div>
+  <div class="hud-card" id="location-pill"><span class="dot"></span><span id="hud-zone">Midtown Civic Plaza</span></div>
 </div>
 
-<div id="canvas-container"></div>
 <div id="crosshair"></div>
-
-<!-- Top HUD -->
-<div id="hud-top">
-  <div class="hud-card">
-    <div class="stat">
-      <span class="stat-label">Liquid Cash</span>
-      <span class="stat-val val-cash" id="hud-cash">$2,500</span>
-    </div>
-    <div class="stat">
-      <span class="stat-label">Bank Debt</span>
-      <span class="stat-val val-debt" id="hud-debt">$0</span>
-    </div>
-    <div class="stat">
-      <span class="stat-label">Net Worth</span>
-      <span class="stat-val val-net" id="hud-net">$2,500</span>
-    </div>
-    <div class="stat">
-      <span class="stat-label">Calories / Energy</span>
-      <span class="stat-val val-energy" id="hud-energy">90%</span>
-    </div>
-    <span class="tier-badge tier-Good" id="hud-tier">Good Standing</span>
-  </div>
-
-  <div class="hud-card">
-    <div class="stat">
-      <span class="stat-label">Location</span>
-      <span class="stat-val" id="hud-zone" style="font-size:13px;color:#38bdf8;">Civic Plaza (Outdoors)</span>
-    </div>
-    <button class="hud-btn" id="btn-cam">Camera: 3rd Person (V)</button>
-    <button class="hud-btn" id="btn-tick">Advance Tick (T)</button>
-  </div>
-</div>
-
+<div id="prompt-box">[E] Speak with Attendant</div>
 <div id="toast"></div>
+<div id="controls-hint">Desktop: Click canvas to look, WASD to walk, E to interact • Mobile: Left stick to walk, Drag right side to look</div>
 
-<div id="interact-prompt">
-  <kbd>E</kbd> <span id="prompt-text">Speak with Clerk</span>
-</div>
+<div id="joystick-zone"><div id="joystick-knob"></div></div>
+<button id="mobile-action-btn">TALK</button>
 
-<div id="controls-hint">
-  <strong>WASD / Arrows</strong> Walk &nbsp;|&nbsp;
-  <strong>Q / E</strong> or <strong>Mouse Drag</strong> Look &nbsp;|&nbsp;
-  <strong>E</strong> Talk at Counter &nbsp;|&nbsp;
-  <strong>V</strong> 1st/3rd Person &nbsp;|&nbsp;
-  <strong>T</strong> Economy Tick
-</div>
-
-<!-- Clerk Dialogue Modal -->
-<div id="dialogue-modal">
-  <div class="dialogue-box">
-    <div class="clerk-header">
-      <div>
-        <div class="clerk-name" id="dlg-clerk-name">Registrar Vance</div>
-        <div class="clerk-role" id="dlg-clerk-role">Municipal Deed & Title Office</div>
-      </div>
-      <span class="tier-badge tier-Good" id="dlg-player-tier">Good Standing</span>
+<div id="dialogue-overlay">
+  <div id="dialogue-card">
+    <div id="dialogue-banner-wrap">
+      <img id="dialogue-banner-img" src="assets/cover.png" alt="Deed & Debt Banner" />
+      <div id="dialogue-banner-fallback">DEED &amp; DEBT • MUNICIPAL TERMINAL</div>
     </div>
-
-    <div class="clerk-quote" id="dlg-quote">"Welcome to the Title Office."</div>
-
-    <!-- Property Selection & Live Card (Shown for Deed Registrar & Collector) -->
-    <div id="dlg-property-section">
-      <select class="lot-selector" id="dlg-lot-select"></select>
-      <div class="deed-card">
-        <div class="deed-top">
-          <span class="deed-title" id="deed-name">Boardwalk Plaza</span>
-          <span class="monopoly-badge" id="deed-monopoly" style="display:none;">2X MONOPOLY RENT</span>
-        </div>
-        <div class="deed-grid">
-          <span>Title Holder: <strong id="deed-owner">Municipal Bank</strong></span>
-          <span>District: <strong id="deed-district">Dark Blue</strong></span>
-          <span>Deed Price: <strong id="deed-price">$1,200</strong></span>
-          <span>Rent / Tick: <strong id="deed-rent">$180</strong></span>
-          <span>Building Tier: <strong id="deed-tier">Tier 0 (Lot)</strong></span>
-          <span>Arrears Due: <strong id="deed-arrears" style="color:#f87171;">$0</strong></span>
+    <div class="dialogue-body">
+      <div class="clerk-header">
+        <img id="clerk-emblem-img" src="assets/emblem.png" alt="Municipal Seal" />
+        <div id="clerk-emblem-fallback">D&amp;D</div>
+        <div>
+          <div class="clerk-name" id="dlg-name">Registrar Vance</div>
+          <div class="clerk-role" id="dlg-role">City Hall • Deed Office</div>
         </div>
       </div>
+      <div id="clerk-quote">Loading municipal ledger...</div>
+      <div id="deed-panel"></div>
+      <div class="action-list" id="dlg-actions"></div>
+      <button class="btn btn-close" id="dlg-close-btn">Step Back [ESC]</button>
     </div>
-
-    <!-- Loan Input (Shown for Loan Officer) -->
-    <div id="dlg-loan-section" style="display:none;">
-      <input type="number" class="loan-input" id="dlg-loan-amount" value="500" min="100" step="100" placeholder="Enter $ amount..." />
-    </div>
-
-    <div class="action-row">
-      <button class="btn-primary" id="dlg-btn-primary">Purchase Deed</button>
-      <button class="btn-secondary" id="dlg-btn-secondary">Upgrade Tier</button>
-      <button class="btn-close" id="dlg-btn-close">Leave Counter</button>
-    </div>
-    <div id="rpc-status"></div>
   </div>
 </div>
 
-<!-- Three.js CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (function() {
-  if (typeof THREE === 'undefined') {
-    document.getElementById('webgl-error').style.display = 'block';
-    return;
-  }
+  // Handle UI image fallbacks cleanly
+  const bannerImg = document.getElementById('dialogue-banner-img');
+  const bannerFallback = document.getElementById('dialogue-banner-fallback');
+  bannerImg.onerror = () => { bannerImg.style.display = 'none'; bannerFallback.style.display = 'block'; };
 
-  // ==========================================
-  // 1. CLOSED-LOOP ECONOMY & WORLD STATE
-  // ==========================================
+  const emblemImg = document.getElementById('clerk-emblem-img');
+  const emblemFallback = document.getElementById('clerk-emblem-fallback');
+  emblemImg.onerror = () => { emblemImg.style.display = 'none'; emblemFallback.style.display = 'flex'; };
+
+  // Game Economy State
   const state = {
-    playerName: "You (Citizen #01)",
-    cash: 2500,
+    cash: 1500,
     debt: 0,
-    energy: 90,
-    tickCount: 1,
-    treasury: 50000,
+    calories: 2000,
+    credit: 680,
     properties: [
-      { id: "prop_1", name: "Boardwalk Plaza", district: "Dark Blue", price: 1200, baseRent: 180, owner: "Municipal Bank", tier: 0, arrears: 0 },
-      { id: "prop_2", name: "Park Place Tower", district: "Dark Blue", price: 1000, baseRent: 150, owner: "Municipal Bank", tier: 0, arrears: 0 },
-      { id: "prop_3", name: "Ventnor Market", district: "Yellow", price: 800, baseRent: 110, owner: "Syndicate Bot #4", tier: 1, arrears: 110 },
-      { id: "prop_4", name: "Marvin Gardens", district: "Yellow", price: 850, baseRent: 120, owner: "Municipal Bank", tier: 0, arrears: 0 }
-    ]
+      { id: 'midtown_1', name: 'Midtown Corner Parcel', district: 'Midtown Grid', price: 600, baseRent: 90, owner: 'City Treasury', monopoly: false },
+      { id: 'midtown_2', name: 'Midtown Transit Arcade', district: 'Midtown Grid', price: 750, baseRent: 120, owner: 'Syndicate NPC', monopoly: true }
+    ],
+    activePropIdx: 0
   };
 
-  function getNetWorth() {
-    let propVal = 0;
-    state.properties.forEach(p => {
-      if (p.owner === state.playerName) {
-        propVal += p.price + (p.tier * 400);
-      }
-    });
-    return state.cash + propVal - state.debt;
+  function getFinancialTier() {
+    const net = state.cash - state.debt;
+    if (state.debt > state.cash && state.debt >= 1000) return 'Delinquent Debtor';
+    if (net >= 2500) return 'District Mogul';
+    if (net >= 600) return 'Solvent Citizen';
+    return 'Marginally Housed';
   }
 
-  function getStandingTier() {
-    const net = getNetWorth();
-    const totalArrears = state.properties.reduce((s, p) => s + p.arrears, 0);
-    if (totalArrears > 200 || state.debt > 3000) return "Delinquent";
-    if (state.debt > net * 0.65 && state.debt > 0) return "Subprime";
-    if (net >= 4500) return "Tycoon";
-    return "Good";
+  function updateHUD() {
+    document.getElementById('hud-cash').textContent = '$' + state.cash.toLocaleString();
+    document.getElementById('hud-debt').textContent = '$' + state.debt.toLocaleString();
+    document.getElementById('hud-cal').textContent = state.calories.toLocaleString() + ' kcal';
+    document.getElementById('hud-credit').textContent = state.credit;
+    document.getElementById('hud-tier').textContent = getFinancialTier();
   }
 
-  function hasDistrictMonopoly(district, ownerName) {
-    if (ownerName === "Municipal Bank") return false;
-    const lots = state.properties.filter(p => p.district === district);
-    return lots.length > 0 && lots.every(p => p.owner === ownerName);
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => { t.style.display = 'none'; }, 3000);
   }
 
-  function getEffectiveRent(prop) {
-    const isMono = hasDistrictMonopoly(prop.district, prop.owner);
-    const mult = (isMono && prop.tier === 0) ? 2 : (1 + prop.tier * 0.75);
-    return Math.round(prop.baseRent * mult);
-  }
-
-  // ==========================================
-  // 2. THREE.JS 3D SCENE SETUP
-  // ==========================================
-  const container = document.getElementById('canvas-container');
+  // Three.js Scene Setup
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b1120);
-  scene.fog = new THREE.FogExp2(0x0b1120, 0.011);
+  scene.background = new THREE.Color(0x0f172a);
+  scene.fog = new THREE.FogExp2(0x0f172a, 0.016);
 
-  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 250);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 150);
+  camera.position.set(0, 1.7, 16);
+
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  container.appendChild(renderer.domElement);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  document.body.appendChild(renderer.domElement);
 
   // Lighting
-  const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.65);
-  scene.add(ambientLight);
-
-  const dirLight = new THREE.DirectionalLight(0xf8fafc, 0.9);
-  dirLight.position.set(25, 45, 25);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 2048;
-  dirLight.shadow.mapSize.height = 2048;
-  dirLight.shadow.camera.near = 5;
-  dirLight.shadow.camera.far = 120;
-  const d = 45;
-  dirLight.shadow.camera.left = -d;
-  dirLight.shadow.camera.right = d;
-  dirLight.shadow.camera.top = d;
-  dirLight.shadow.camera.bottom = -d;
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+  const dirLight = new THREE.DirectionalLight(0xfef3c7, 0.95);
+  dirLight.position.set(18, 32, 22);
   scene.add(dirLight);
 
-  // Ground Plaza & Streets
-  const groundGeo = new THREE.PlaneGeometry(140, 140);
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // Sidewalk Central Plaza
-  const plazaGeo = new THREE.BoxGeometry(28, 0.12, 28);
-  const plazaMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-  const plaza = new THREE.Mesh(plazaGeo, plazaMat);
-  plaza.position.set(0, 0.06, 0);
-  plaza.receiveShadow = true;
-  scene.add(plaza);
-
-  // Helper: Create Floating 3D Text Sign
-  function createSignMesh(text, bgColor, textColor, w = 6, h = 1.4) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = textColor;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 504, 120);
-    ctx.fillStyle = textColor;
+  // Texture Loader with Canvas Fallback
+  const texLoader = new THREE.TextureLoader();
+  function createFallbackTexture(title, subtitle, bgHex, accentHex) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 512, 256);
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(10, 10, 492, 236);
+    ctx.fillStyle = '#f8fafc';
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 64);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    const mat = new THREE.MeshBasicMaterial({ map: tex });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    return mesh;
+    ctx.fillText(title, 256, 118);
+    ctx.fillStyle = accentHex;
+    ctx.font = '600 20px sans-serif';
+    ctx.fillText(subtitle, 256, 160);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
-  // Colliders list (AABB boxes)
+  function applyArtPlane(mesh, imagePath, title, subtitle, bgHex, accentHex) {
+    mesh.material.map = createFallbackTexture(title, subtitle, bgHex, accentHex);
+    mesh.material.needsUpdate = true;
+    texLoader.load(
+      imagePath,
+      (loadedTex) => {
+        loadedTex.colorSpace = THREE.SRGBColorSpace;
+        mesh.material.map = loadedTex;
+        mesh.material.needsUpdate = true;
+      },
+      undefined,
+      () => { /* Keep stylized fallback texture if asset is missing or local CORS blocks */ }
+    );
+  }
+
+  // Plaza Ground & Roads
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(110, 110),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  const plazaPad = new THREE.Mesh(
+    new THREE.PlaneGeometry(36, 36),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+  );
+  plazaPad.rotation.x = -Math.PI / 2;
+  plazaPad.position.y = 0.01;
+  scene.add(plazaPad);
+
+  // Central Plaza Billboard (assets/cover.png)
+  const billboardGroup = new THREE.Group();
+  billboardGroup.position.set(0, 0, 4);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 });
+  const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 5.2), postMat);
+  postL.position.set(-2.6, 2.6, 0);
+  const postR = postL.clone();
+  postR.position.x = 2.6;
+  const boardFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(6.0, 3.2, 0.25),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+  );
+  boardFrame.position.set(0, 4.2, 0);
+  const boardFront = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.7, 2.9),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  boardFront.position.set(0, 4.2, 0.14);
+  applyArtPlane(boardFront, 'assets/cover.png', 'DEED & DEBT', 'MIDTOWN CIVIC PLAZA', '#0f172a', '#fbbf24');
+  const boardBack = boardFront.clone();
+  boardBack.rotation.y = Math.PI;
+  boardBack.position.z = -0.14;
+  billboardGroup.add(postL, postR, boardFrame, boardFront, boardBack);
+  scene.add(billboardGroup);
+
+  // Wall Colliders & Walkable Buildings Helper
   const colliders = [];
-  function addCollider(minX, maxX, minZ, maxZ) {
-    colliders.push({ minX, maxX, minZ, maxZ });
-  }
-
-  // ==========================================
-  // 3. WALKABLE 3D BUILDINGS WITH OPEN DOORWAYS
-  // ==========================================
-  const buildings = [];
-
-  function buildWalkableBuilding(cfg) {
-    // cfg: { name, cx, cz, width, depth, height, wallColor, accentColor, doorSide }
-    const { name, cx, cz, width, depth, height, wallColor, accentColor, doorSide } = cfg;
-    const group = new THREE.Group();
-    const wallThick = 0.6;
-    const doorWidth = 4.2;
-
-    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.6 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.4 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
-
-    // Interior Floor
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.16, depth - 0.2), floorMat);
-    floor.position.set(cx, 0.08, cz);
-    floor.receiveShadow = true;
-    group.add(floor);
-
-    // Semi-transparent Roof so 3rd person camera never gets fully blocked
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      transparent: true,
-      opacity: 0.45,
-      roughness: 0.3
-    });
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.6, 0.4, depth + 0.6), roofMat);
-    roof.position.set(cx, height + 0.2, cz);
-    group.add(roof);
-
-    // Neon Roof Trim
-    const trim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.7, 0.35, depth + 0.7), trimMat);
-    trim.position.set(cx, height, cz);
-    group.add(trim);
-
-    function addWallSegment(x, z, w, d) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), wallMat);
-      m.position.set(x, height / 2, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      group.add(m);
-      addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
-    }
-
-    const halfW = width / 2;
-    const halfD = depth / 2;
-
-    // North Wall (-Z)
-    if (doorSide === 'north') {
-      const segW = (width - doorWidth) / 2;
-      addWallSegment(cx - halfW + segW / 2, cz - halfD, segW, wallThick);
-      addWallSegment(cx + halfW - segW / 2, cz - halfD, segW, wallThick);
-    } else {
-      addWallSegment(cx, cz - halfD, width, wallThick);
-    }
-
-    // South Wall (+Z)
-    if (doorSide === 'south') {
-      const segW = (width - doorWidth) / 2;
-      addWallSegment(cx - halfW + segW / 2, cz + halfD, segW, wallThick);
-      addWallSegment(cx + halfW - segW / 2, cz + halfD, segW, wallThick);
-    } else {
-      addWallSegment(cx, cz + halfD, width, wallThick);
-    }
-
-    // West Wall (-X)
-    if (doorSide === 'west') {
-      const segD = (depth - doorWidth) / 2;
-      addWallSegment(cx - halfW, cz - halfD + segD / 2, wallThick, segD);
-      addWallSegment(cx - halfW, cz + halfD - segD / 2, wallThick, segD);
-    } else {
-      addWallSegment(cx - halfW, cz, wallThick, depth);
-    }
-
-    // East Wall (+X)
-    if (doorSide === 'east') {
-      const segD = (depth - doorWidth) / 2;
-      addWallSegment(cx + halfW, cz - halfD + segD / 2, wallThick, segD);
-      addWallSegment(cx + halfW, cz + halfD - segD / 2, wallThick, segD);
-    } else {
-      addWallSegment(cx + halfW, cz, wallThick, depth);
-    }
-
-    // Interior Warm Point Light
-    const light = new THREE.PointLight(accentColor, 1.3, 22);
-    light.position.set(cx, height - 1.2, cz);
-    group.add(light);
-
-    // Exterior Sign above doorway
-    const sign = createSignMesh(name, "#0f172a", accentColor, 7.5, 1.6);
-    if (doorSide === 'south') {
-      sign.position.set(cx, height - 0.8, cz + halfD + 0.45);
-    } else if (doorSide === 'west') {
-      sign.position.set(cx - halfW - 0.45, height - 0.8, cz);
-      sign.rotation.y = -Math.PI / 2;
-    } else if (doorSide === 'east') {
-      sign.position.set(cx + halfW + 0.45, height - 0.8, cz);
-      sign.rotation.y = Math.PI / 2;
-    }
-    group.add(sign);
-
-    scene.add(group);
-    buildings.push({ name, minX: cx - halfW, maxX: cx + halfW, minZ: cz - halfD, maxZ: cz + halfD });
-  }
-
-  // Building 1: City Hall — Deed & Title Office (North side, entrance facing South toward Plaza)
-  buildWalkableBuilding({
-    name: "CITY HALL: DEED OFFICE",
-    cx: 0, cz: -24, width: 18, depth: 14, height: 6.5,
-    wallColor: 0x1e3a8a, accentColor: "#38bdf8", doorSide: "south"
-  });
-
-  // Building 2: First Municipal Bank (East side, entrance facing West toward Plaza)
-  buildWalkableBuilding({
-    name: "FIRST MUNICIPAL BANK",
-    cx: 24, cz: 0, width: 14, depth: 16, height: 6.0,
-    wallColor: 0x064e3b, accentColor: "#34d399", doorSide: "west"
-  });
-
-  // Building 3: Collections & Rations Bistro (West side, entrance facing East toward Plaza)
-  buildWalkableBuilding({
-    name: "COLLECTIONS & BISTRO",
-    cx: -24, cz: 0, width: 14, depth: 16, height: 5.5,
-    wallColor: 0x78350f, accentColor: "#fbbf24", doorSide: "east"
-  });
-
-  // Decorative Streetlamps around Plaza
-  [[-12, -12], [12, -12], [-12, 12], [12, 12]].forEach(([lx, lz]) => {
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.16, 4.5),
-      new THREE.MeshStandardMaterial({ color: 0x64748b })
-    );
-    pole.position.set(lx, 2.25, lz);
-    scene.add(pole);
-
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32),
-      new THREE.MeshBasicMaterial({ color: 0xfef08a })
-    );
-    bulb.position.set(lx, 4.6, lz);
-    scene.add(bulb);
-  });
-
-  // ==========================================
-  // 4. 3D SERVICE COUNTERS & ATTENDANT CLERKS
-  // ==========================================
   const clerks = [];
 
-  function createClerkAndCounter(cfg) {
-    // cfg: { id, name, roleTitle, roleType, x, z, rotY, shirtColor, deskW, deskD }
-    const { id, name, roleTitle, roleType, x, z, rotY, shirtColor, deskW = 4.6, deskD = 1.1 } = cfg;
-    const group = new THREE.Group();
-    group.position.set(x, 0, z);
-    group.rotation.y = rotY;
+  function buildWalkableHall(cfg) {
+    const g = new THREE.Group();
+    g.position.set(cfg.x, 0, cfg.z);
+    g.rotation.y = cfg.rotY;
 
-    // Counter Desk in front of Clerk (+Z local)
-    const deskMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 });
-    const topMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.2 });
-    const desk = new THREE.Mesh(new THREE.BoxGeometry(deskW, 1.15, deskD), deskMat);
-    desk.position.set(0, 0.575, 1.1);
-    desk.castShadow = true;
-    group.add(desk);
+    const w = 12, d = 12, h = 5.5, wallT = 0.4;
+    const wallMat = new THREE.MeshStandardMaterial({ color: cfg.wallColor, roughness: 0.75 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: cfg.accentColor, roughness: 0.5 });
 
-    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(deskW + 0.2, 0.12, deskD + 0.2), topMat);
-    deskTop.position.set(0, 1.18, 1.1);
-    group.add(deskTop);
-
-    // Clerk Humanoid Mesh behind counter (0, 0, 0 local)
-    const npcGroup = new THREE.Group();
-    const torso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.34, 0.3, 1.1, 16),
-      new THREE.MeshStandardMaterial({ color: shirtColor })
+    // Floor
+    const flr = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
     );
-    torso.position.y = 1.25;
-    torso.castShadow = true;
-    npcGroup.add(torso);
+    flr.rotation.x = -Math.PI / 2;
+    flr.position.y = 0.02;
+    g.add(flr);
 
+    // Roof
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 0.4, d + 0.6), trimMat);
+    roof.position.y = h + 0.2;
+    g.add(roof);
+
+    // Back Wall
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, wallT), wallMat);
+    backWall.position.set(0, h / 2, -d / 2);
+    g.add(backWall);
+
+    // Left & Right Walls
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, h, d), wallMat);
+    leftWall.position.set(-w / 2, h / 2, 0);
+    const rightWall = leftWall.clone();
+    rightWall.position.x = w / 2;
+    g.add(leftWall, rightWall);
+
+    // Front Wall with Wide Walk-in Doorway (4m opening in center)
+    const frontSegW = (w - 4.2) / 2;
+    const frontL = new THREE.Mesh(new THREE.BoxGeometry(frontSegW, h, wallT), wallMat);
+    frontL.position.set(-(w / 2 - frontSegW / 2), h / 2, d / 2);
+    const frontR = frontL.clone();
+    frontR.position.x = (w / 2 - frontSegW / 2);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, wallT), trimMat);
+    lintel.position.set(0, h - 0.75, d / 2);
+    g.add(frontL, frontR, lintel);
+
+    // Exterior Overhead Sign
+    const extSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.5, 1.2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    extSign.position.set(0, h - 0.75, d / 2 + 0.25);
+    extSign.material.map = createFallbackTexture(cfg.title, cfg.subtitle, '#0f172a', cfg.accentHex);
+    g.add(extSign);
+
+    // Interior Back Wall Framed Artwork (assets/city_hall.png, bank.png, bistro.png)
+    const frameBox = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.5, 0.12), trimMat);
+    frameBox.position.set(0, 3.1, -d / 2 + 0.26);
+    const artPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.3, 2.2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    artPlane.position.set(0, 3.1, -d / 2 + 0.34);
+    applyArtPlane(artPlane, cfg.artFile, cfg.title, cfg.subtitle, '#1e293b', cfg.accentHex);
+    g.add(frameBox, artPlane);
+
+    // Service Counter & Clerk NPC
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 1.1), trimMat);
+    desk.position.set(0, 0.55, -2.5);
+    g.add(desk);
+
+    const npcGroup = new THREE.Group();
+    npcGroup.position.set(0, 0, -3.6);
+    const torso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.36, 1.1, 12),
+      new THREE.MeshStandardMaterial({ color: cfg.accentColor })
+    );
+    torso.position.y = 1.05;
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(0.26, 16, 16),
       new THREE.MeshStandardMaterial({ color: 0xfde68a })
     );
-    head.position.y = 2.05;
-    npcGroup.add(head);
+    head.position.y = 1.85;
+    npcGroup.add(torso, head);
+    g.add(npcGroup);
 
-    // Floating Nameplate above Clerk
-    const badge = createSignMesh(name, "#0f172a", "#38bdf8", 3.2, 0.75);
-    badge.position.set(0, 2.85, 0);
-    npcGroup.add(badge);
+    // Interior Point Light
+    const lamp = new THREE.PointLight(0xfef3c7, 1.4, 16);
+    lamp.position.set(0, 4.4, 0);
+    g.add(lamp);
 
-    group.add(npcGroup);
-    scene.add(group);
+    scene.add(g);
+    g.updateMatrixWorld(true);
 
-    // World-space counter front interaction point
-    const frontOffset = new THREE.Vector3(0, 0, 2.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-    const interactPos = new THREE.Vector3(x, 0, z).add(frontOffset);
+    // Register solid wall AABBs in world space
+    [backWall, leftWall, rightWall, frontL, frontR, desk].forEach(mesh => {
+      const box = new THREE.Box3().setFromObject(mesh);
+      colliders.push(box);
+    });
+
+    const clerkWorldPos = new THREE.Vector3();
+    desk.getWorldPosition(clerkWorldPos);
 
     clerks.push({
-      id, name, roleTitle, roleType,
-      worldPos: new THREE.Vector3(x, 0, z),
-      interactPos,
-      npcGroup,
-      badge
+      id: cfg.id,
+      name: cfg.clerkName,
+      role: cfg.title + ' • ' + cfg.subtitle,
+      worldPos: clerkWorldPos,
+      zoneBounds: new THREE.Box3().setFromObject(g)
     });
   }
 
-  // Clerk 1: Registrar Vance inside City Hall
-  createClerkAndCounter({
-    id: "vance",
-    name: "Registrar Vance",
-    roleTitle: "Municipal Deed & Title Office",
-    roleType: "registrar",
-    x: 0, z: -27.5, rotY: 0,
-    shirtColor: 0x2563eb, deskW: 5.5
+  buildWalkableHall({
+    id: 'deed',
+    title: 'CITY HALL',
+    subtitle: 'DEED & TITLE OFFICE',
+    clerkName: 'Registrar Vance',
+    x: 0, z: -16, rotY: 0,
+    wallColor: 0x334155, accentColor: 0x0ea5e9, accentHex: '#38bdf8',
+    artFile: 'assets/city_hall.png'
   });
 
-  // Clerk 2: Loan Officer Mercer inside First Municipal Bank
-  createClerkAndCounter({
-    id: "mercer",
-    name: "Loan Officer Mercer",
-    roleTitle: "First Municipal Bank — Credit Desk",
-    roleType: "banker",
-    x: 27.5, z: 0, rotY: -Math.PI / 2,
-    shirtColor: 0x059669, deskW: 5.0
+  buildWalkableHall({
+    id: 'bank',
+    title: 'FIRST MUNICIPAL BANK',
+    subtitle: 'CREDIT & MORTGAGE DESK',
+    clerkName: 'Loan Officer Mercer',
+    x: -18, z: 0, rotY: Math.PI / 2,
+    wallColor: 0x1e293b, accentColor: 0xf59e0b, accentHex: '#fbbf24',
+    artFile: 'assets/bank.png'
   });
 
-  // Clerk 3: Collector & Chef Doyle inside Collections & Bistro
-  createClerkAndCounter({
-    id: "doyle",
-    name: "Attendant Doyle",
-    roleTitle: "Rent Collections & Rations Counter",
-    roleType: "collector",
-    x: -27.5, z: 0, rotY: Math.PI / 2,
-    shirtColor: 0xd97706, deskW: 5.0
+  buildWalkableHall({
+    id: 'bistro',
+    title: 'COLLECTIONS & BISTRO',
+    subtitle: 'RATIONS & TAX SETTLEMENT',
+    clerkName: 'Attendant Doyle',
+    x: 18, z: 0, rotY: -Math.PI / 2,
+    wallColor: 0x27272a, accentColor: 0x10b981, accentHex: '#34d399',
+    artFile: 'assets/bistro.png'
   });
 
-  // ==========================================
-  // 5. PLAYER AVATAR & CAMERA CONTROLLER
-  // ==========================================
-  const playerGroup = new THREE.Group();
-  const pBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 1.15, 16),
-    new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
-  );
-  pBody.position.y = 1.05;
-  pBody.castShadow = true;
-  playerGroup.add(pBody);
-
-  const pHead = new THREE.Mesh(
-    new THREE.SphereGeometry(0.25, 16, 16),
-    new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
-  );
-  pHead.position.y = 1.88;
-  playerGroup.add(pHead);
-
-  playerGroup.position.set(0, 0, 6);
-  scene.add(playerGroup);
-
-  let yaw = 0; // Facing North (-Z) toward City Hall
-  let pitch = -0.18;
-  let isFirstPerson = false;
+  // First-Person Movement & Controls
+  let yaw = 0, pitch = 0;
+  const keys = {};
   let activeClerk = null;
   let dialogueOpen = false;
 
-  const keys = {};
-  window.addEventListener('keydown', (e) => {
+  document.addEventListener('keydown', (e) => {
     keys[e.code] = true;
-    if (dialogueOpen) {
-      if (e.code === 'Escape') closeDialogue();
-      return;
-    }
-    if (e.code === 'KeyE' && activeClerk) {
-      openDialogue(activeClerk);
-    }
-    if (e.code === 'KeyV') {
-      toggleCameraMode();
-    }
-    if (e.code === 'KeyT') {
-      runEconomyTick();
+    if (e.code === 'KeyE' && activeClerk && !dialogueOpen) openDialogue(activeClerk);
+    if (e.code === 'Escape' && dialogueOpen) closeDialogue();
+  });
+  document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+  renderer.domElement.addEventListener('click', () => {
+    if (!dialogueOpen && renderer.domElement.requestPointerLock) {
+      renderer.domElement.requestPointerLock();
     }
   });
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-  // Mouse Drag Look
-  let isDragging = false;
-  let prevMouse = { x: 0, y: 0 };
-  renderer.domElement.addEventListener('mousedown', (e) => {
-    if (dialogueOpen) return;
-    isDragging = true;
-    prevMouse = { x: e.clientX, y: e.clientY };
-  });
-  window.addEventListener('mouseup', () => { isDragging = false; });
-  window.addEventListener('mousemove', (e) => {
-    if (!isDragging || dialogueOpen) return;
-    const dx = e.clientX - prevMouse.x;
-    const dy = e.clientY - prevMouse.y;
-    prevMouse = { x: e.clientX, y: e.clientY };
-    yaw -= dx * 0.0055;
-    pitch = Math.max(-0.65, Math.min(0.45, pitch - dy * 0.0045));
+  document.addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === renderer.domElement && !dialogueOpen) {
+      yaw -= e.movementX * 0.0022;
+      pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0022));
+    }
   });
 
-  function toggleCameraMode() {
-    isFirstPerson = !isFirstPerson;
-    playerGroup.visible = !isFirstPerson;
-    document.getElementById('btn-cam').textContent = isFirstPerson
-      ? "Camera: 1st Person (V)"
-      : "Camera: 3rd Person (V)";
-  }
-  document.getElementById('btn-cam').onclick = toggleCameraMode;
-  document.getElementById('btn-tick').onclick = runEconomyTick;
+  // Mobile Virtual Joystick & Look Drag
+  const joyZone = document.getElementById('joystick-zone');
+  const joyKnob = document.getElementById('joystick-knob');
+  const mobileBtn = document.getElementById('mobile-action-btn');
+  let joyVec = { x: 0, y: 0 };
+  let joyTouchId = null;
+  let lookTouchId = null, lastLookX = 0, lastLookY = 0;
 
-  function checkCollision(nx, nz) {
-    const r = 0.45;
-    if (nx < -62 || nx > 62 || nz < -62 || nz > 62) return true;
-    for (const box of colliders) {
-      if (nx + r > box.minX && nx - r < box.maxX && nz + r > box.minZ && nz - r < box.maxZ) {
-        return true;
+  joyZone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    updateJoystick(t);
+  }, { passive: false });
+
+  joyZone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) updateJoystick(t);
+    }
+  }, { passive: false });
+
+  function resetJoystick() {
+    joyTouchId = null;
+    joyVec = { x: 0, y: 0 };
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+  joyZone.addEventListener('touchend', resetJoystick);
+  joyZone.addEventListener('touchcancel', resetJoystick);
+
+  function updateJoystick(t) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = 36;
+    let dx = t.clientX - cx;
+    let dy = t.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  }
+
+  renderer.domElement.addEventListener('touchstart', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier !== joyTouchId && lookTouchId === null) {
+        lookTouchId = t.identifier;
+        lastLookX = t.clientX;
+        lastLookY = t.clientY;
       }
     }
-    return false;
-  }
+  }, { passive: true });
 
-  // ==========================================
-  // 6. DYNAMIC DIALOGUE & TRANSACTION LOGIC
-  // ==========================================
-  const modal = document.getElementById('dialogue-modal');
-  const lotSelect = document.getElementById('dlg-lot-select');
-  const btnPrimary = document.getElementById('dlg-btn-primary');
-  const btnSecondary = document.getElementById('dlg-btn-secondary');
-  const rpcStatus = document.getElementById('rpc-status');
-
-  function showToast(msg, isError = false) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.style.borderColor = isError ? "#ef4444" : "#10b981";
-    t.style.display = "block";
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => { t.style.display = "none"; }, 3200);
-  }
-
-  function updateHUD() {
-    const net = getNetWorth();
-    const tier = getStandingTier();
-    document.getElementById('hud-cash').textContent = `$${state.cash.toLocaleString()}`;
-    document.getElementById('hud-debt').textContent = `$${state.debt.toLocaleString()}`;
-    document.getElementById('hud-net').textContent = `$${net.toLocaleString()}`;
-    document.getElementById('hud-energy').textContent = `${state.energy}%`;
-
-    const badge = document.getElementById('hud-tier');
-    badge.textContent = `${tier} Standing`;
-    badge.className = `tier-badge tier-${tier}`;
-  }
-
-  function getDynamicClerkQuote(clerk, tier) {
-    const quotes = {
-      registrar: {
-        Tycoon: "Right this way, Commissioner. Which block are we annexing onto your portfolio today?",
-        Good: "Welcome to the Municipal Deed Office. All title transfers clear immediately on the city ledger.",
-        Subprime: "Title transfers require cleared liquid funds, friend. No IOUs at the Registrar's window.",
-        Delinquent: "Your name is flagged for arrears on the municipal ledger. Clear your debts before buying land."
-      },
-      banker: {
-        Tycoon: "Private wealth desk is open. Name your credit line—collateralized against your holdings.",
-        Good: "Welcome to First Municipal Bank. Need working capital or looking to pay down principal?",
-        Subprime: "Your debt-to-net-worth ratio is running hot. I suggest paying down principal before the next tick.",
-        Delinquent: "Credit freeze is active on your account until you settle overdue arrears."
-      },
-      collector: {
-        Tycoon: "Afternoon! Come to settle tenant assessments or grab a hot meal to keep your energy up?",
-        Good: "Step up to the counter. You can clear any property arrears or buy rations ($60) here.",
-        Subprime: "Keep an eye on your rent obligations—missed ticks compound fast in this city.",
-        Delinquent: "You have unpaid arrears on the books. Pay them off now before foreclosure kicks in."
-      }
-    };
-    return `"${quotes[clerk.roleType][tier]}"`;
-  }
-
-  function populateLotSelector() {
-    lotSelect.innerHTML = "";
-    state.properties.forEach((p, idx) => {
-      const opt = document.createElement('option');
-      opt.value = idx;
-      opt.textContent = `${p.name} (${p.district}) — ${p.owner === state.playerName ? "OWNED BY YOU" : p.owner}`;
-      lotSelect.appendChild(opt);
-    });
-  }
-
-  function refreshDialogueUI() {
-    if (!activeClerk) return;
-    const tier = getStandingTier();
-    document.getElementById('dlg-clerk-name').textContent = activeClerk.name;
-    document.getElementById('dlg-clerk-role').textContent = activeClerk.roleTitle;
-
-    const dlgTier = document.getElementById('dlg-player-tier');
-    dlgTier.textContent = `${tier} Standing`;
-    dlgTier.className = `tier-badge tier-${tier}`;
-
-    document.getElementById('dlg-quote').textContent = getDynamicClerkQuote(activeClerk, tier);
-
-    const propSec = document.getElementById('dlg-property-section');
-    const loanSec = document.getElementById('dlg-loan-section');
-
-    if (activeClerk.roleType === 'banker') {
-      propSec.style.display = 'none';
-      loanSec.style.display = 'block';
-      btnPrimary.style.display = 'inline-block';
-      btnSecondary.style.display = 'inline-block';
-      btnPrimary.disabled = (tier === 'Delinquent');
-      btnSecondary.disabled = (state.debt <= 0);
-      btnPrimary.textContent = "Take Collateral Loan";
-      btnSecondary.textContent = "Repay Loan";
-      return;
-    }
-
-    // Registrar or Collector
-    propSec.style.display = 'block';
-    loanSec.style.display = 'none';
-
-    const prop = state.properties[parseInt(lotSelect.value || "0", 10)];
-    const isMono = hasDistrictMonopoly(prop.district, prop.owner);
-    const rent = getEffectiveRent(prop);
-
-    document.getElementById('deed-name').textContent = prop.name;
-    document.getElementById('deed-owner').textContent = prop.owner;
-    document.getElementById('deed-district').textContent = prop.district;
-    document.getElementById('deed-price').textContent = `$${prop.price.toLocaleString()}`;
-    document.getElementById('deed-rent').textContent = `$${rent.toLocaleString()}`;
-    document.getElementById('deed-tier').textContent = `Tier ${prop.tier}`;
-    document.getElementById('deed-arrears').textContent = `$${prop.arrears.toLocaleString()}`;
-    document.getElementById('deed-monopoly').style.display = isMono ? 'inline-block' : 'none';
-
-    if (activeClerk.roleType === 'registrar') {
-      const isUnowned = prop.owner === "Municipal Bank";
-      const isOwnedByPlayer = prop.owner === state.playerName;
-
-      btnPrimary.style.display = 'inline-block';
-      btnPrimary.textContent = isUnowned ? `Buy Deed ($${prop.price})` : "Deed Unavailable";
-      btnPrimary.disabled = !isUnowned || state.cash < prop.price || tier === 'Delinquent';
-
-      btnSecondary.style.display = 'inline-block';
-      const upgCost = 400;
-      btnSecondary.textContent = `Upgrade Building ($${upgCost})`;
-      btnSecondary.disabled = !isOwnedByPlayer || !isMono || prop.tier >= 4 || state.cash < upgCost;
-    } else if (activeClerk.roleType === 'collector') {
-      btnPrimary.style.display = 'inline-block';
-      btnPrimary.textContent = prop.arrears > 0 ? `Pay Arrears ($${prop.arrears})` : "No Arrears Due";
-      btnPrimary.disabled = prop.arrears <= 0 || state.cash < prop.arrears;
-
-      btnSecondary.style.display = 'inline-block';
-      btnSecondary.textContent = "Buy Hot Rations ($60 / +25% Energy)";
-      btnSecondary.disabled = state.cash < 60 || state.energy >= 100;
-    }
-  }
-
-  lotSelect.addEventListener('change', refreshDialogueUI);
-
-  btnPrimary.onclick = () => {
-    rpcStatus.textContent = "";
-    if (activeClerk.roleType === 'registrar') {
-      const prop = state.properties[parseInt(lotSelect.value, 10)];
-      if (prop.owner === "Municipal Bank" && state.cash >= prop.price) {
-        state.cash -= prop.price;
-        state.treasury += prop.price;
-        prop.owner = state.playerName;
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = `RPC 200 OK: Title for ${prop.name} recorded on ledger!`;
-        if (hasDistrictMonopoly(prop.district, state.playerName)) {
-          showToast(`MONOPOLY FORMED! ${prop.district} District rent is now 2X!`);
-        }
-      }
-    } else if (activeClerk.roleType === 'banker') {
-      const amt = Math.max(100, parseInt(document.getElementById('dlg-loan-amount').value || "500", 10));
-      const maxCredit = Math.max(1000, getNetWorth() * 1.5);
-      if (state.debt + amt > maxCredit) {
-        rpcStatus.style.color = "#f87171";
-        rpcStatus.textContent = `RPC 400 REJECTED: Exceeds max credit line ($${Math.round(maxCredit)}).`;
-      } else {
-        state.cash += amt;
-        state.debt += amt;
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = `RPC 200 OK: $${amt} disbursed to your account.`;
-      }
-    } else if (activeClerk.roleType === 'collector') {
-      const prop = state.properties[parseInt(lotSelect.value, 10)];
-      if (prop.arrears > 0 && state.cash >= prop.arrears) {
-        state.cash -= prop.arrears;
-        state.treasury += prop.arrears;
-        prop.arrears = 0;
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = `RPC 200 OK: Arrears cleared on ${prop.name}.`;
+  renderer.domElement.addEventListener('touchmove', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId && !dialogueOpen) {
+        yaw -= (t.clientX - lastLookX) * 0.0045;
+        pitch = Math.max(-1.1, Math.min(1.1, pitch - (t.clientY - lastLookY) * 0.0045));
+        lastLookX = t.clientX;
+        lastLookY = t.clientY;
       }
     }
-    populateLotSelector();
-    updateHUD();
-    refreshDialogueUI();
-  };
+  }, { passive: true });
 
-  btnSecondary.onclick = () => {
-    rpcStatus.textContent = "";
-    if (activeClerk.roleType === 'registrar') {
-      const prop = state.properties[parseInt(lotSelect.value, 10)];
-      if (prop.owner === state.playerName && hasDistrictMonopoly(prop.district, state.playerName) && state.cash >= 400) {
-        state.cash -= 400;
-        state.treasury += 400;
-        prop.tier += 1;
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = `RPC 200 OK: ${prop.name} upgraded to Tier ${prop.tier}!`;
-      }
-    } else if (activeClerk.roleType === 'banker') {
-      const amt = Math.min(state.debt, Math.max(100, parseInt(document.getElementById('dlg-loan-amount').value || "500", 10)));
-      if (amt > 0 && state.cash >= amt) {
-        state.cash -= amt;
-        state.debt -= amt;
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = `RPC 200 OK: Paid $${amt} toward loan principal.`;
-      } else {
-        rpcStatus.style.color = "#f87171";
-        rpcStatus.textContent = "RPC 400 REJECTED: Insufficient cash to repay.";
-      }
-    } else if (activeClerk.roleType === 'collector') {
-      if (state.cash >= 60 && state.energy < 100) {
-        state.cash -= 60;
-        state.treasury += 60;
-        state.energy = Math.min(100, state.energy + 25);
-        rpcStatus.style.color = "#34d399";
-        rpcStatus.textContent = "Rations consumed! Energy restored +25%.";
-      }
+  renderer.domElement.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
     }
-    updateHUD();
-    refreshDialogueUI();
-  };
+  });
+
+  document.getElementById('prompt-box').addEventListener('click', () => {
+    if (activeClerk) openDialogue(activeClerk);
+  });
+  mobileBtn.addEventListener('click', () => {
+    if (activeClerk) openDialogue(activeClerk);
+  });
+  document.getElementById('dlg-close-btn').addEventListener('click', closeDialogue);
+
+  // Dialogue & Transaction Logic
+  function getClerkReaction(clerkId) {
+    const tier = getFinancialTier();
+    if (tier === 'Delinquent Debtor') {
+      return '"Your debt ledger is flashing red across the district. Settle your balance before the hourly tick forecloses."';
+    }
+    if (tier === 'District Mogul') {
+      return '"Welcome back. Your liquidity and title holdings put you in the top percentile of Midtown."';
+    }
+    if (clerkId === 'bank') {
+      return '"Credit lines are open at 18% APR. Keep your debt-to-cash ratio under control."';
+    }
+    if (clerkId === 'bistro') {
+      return '"Hot rations restore 800 kcal immediately—don't let starvation drain your credit score."';
+    }
+    return '"All title transfers require full cash settlement plus a 10% municipal transfer tax."';
+  }
 
   function openDialogue(clerk) {
     dialogueOpen = true;
-    rpcStatus.textContent = "";
-    populateLotSelector();
-    refreshDialogueUI();
-    modal.style.display = 'flex';
+    if (document.pointerLockElement) document.exitPointerLock();
+
+    document.getElementById('dlg-name').textContent = clerk.name;
+    document.getElementById('dlg-role').textContent = clerk.role;
+    document.getElementById('clerk-quote').textContent = getClerkReaction(clerk.id);
+
+    const prop = state.properties[state.activePropIdx];
+    const effectiveRent = prop.monopoly ? prop.baseRent * 2 : prop.baseRent;
+    const deedPanel = document.getElementById('deed-panel');
+    deedPanel.innerHTML = `
+      <div class="deed-row"><span>Active Parcel:</span><strong>${prop.name}</strong></div>
+      <div class="deed-row"><span>Title Holder:</span><strong>${prop.owner}</strong></div>
+      <div class="deed-row"><span>Purchase Price:</span><strong>$${prop.price} (+10% Tax)</strong></div>
+      <div class="deed-row"><span>Hourly Rent:</span><strong>$${effectiveRent} ${prop.monopoly ? '<span class="badge-monopoly">2x Monopoly</span>' : ''}</strong></div>
+    `;
+
+    const actions = document.getElementById('dlg-actions');
+    actions.innerHTML = '';
+
+    if (clerk.id === 'deed') {
+      const totalCost = Math.round(prop.price * 1.1);
+      const buyBtn = document.createElement('button');
+      buyBtn.className = 'btn btn-primary';
+      buyBtn.innerHTML = `<span>Buy ${prop.name}</span><span>-$${totalCost}</span>`;
+      buyBtn.onclick = () => {
+        if (prop.owner === 'You') return showToast('You already hold this deed.');
+        if (state.cash < totalCost) return showToast('Insufficient cash for purchase + 10% tax.');
+        state.cash -= totalCost;
+        prop.owner = 'You';
+        updateHUD();
+        showToast('Deed recorded! You now own ' + prop.name);
+        openDialogue(clerk);
+      };
+      actions.appendChild(buyBtn);
+
+      const switchBtn = document.createElement('button');
+      switchBtn.className = 'btn btn-warn';
+      switchBtn.innerHTML = `<span>Inspect Next District Parcel</span><span>Switch</span>`;
+      switchBtn.onclick = () => {
+        state.activePropIdx = (state.activePropIdx + 1) % state.properties.length;
+        openDialogue(clerk);
+      };
+      actions.appendChild(switchBtn);
+    } else if (clerk.id === 'bank') {
+      const loanBtn = document.createElement('button');
+      loanBtn.className = 'btn btn-warn';
+      loanBtn.innerHTML = `<span>Take Municipal Line of Credit</span><span>+$500 Cash / +$590 Debt</span>`;
+      loanBtn.onclick = () => {
+        if (state.debt >= 1500) return showToast('Credit cap reached ($1,500 max debt).');
+        state.cash += 500;
+        state.debt += 590;
+        updateHUD();
+        showToast('Approved: $500 disbursed ($590 added to debt).');
+        openDialogue(clerk);
+      };
+      actions.appendChild(loanBtn);
+
+      const repayBtn = document.createElement('button');
+      repayBtn.className = 'btn btn-primary';
+      repayBtn.innerHTML = `<span>Pay Down Principal Debt</span><span>-$250</span>`;
+      repayBtn.onclick = () => {
+        if (state.debt <= 0) return showToast('You have zero outstanding debt.');
+        const pay = Math.min(250, state.debt, state.cash);
+        if (pay <= 0) return showToast('Not enough cash to make a payment.');
+        state.cash -= pay;
+        state.debt -= pay;
+        state.credit = Math.min(850, state.credit + 10);
+        updateHUD();
+        showToast(`Paid $${pay} toward debt (+10 Credit).`);
+        openDialogue(clerk);
+      };
+      actions.appendChild(repayBtn);
+    } else if (clerk.id === 'bistro') {
+      const eatBtn = document.createElement('button');
+      eatBtn.className = 'btn btn-primary';
+      eatBtn.innerHTML = `<span>Buy Hot Survival Ration</span><span>-$45 / +800 kcal</span>`;
+      eatBtn.onclick = () => {
+        if (state.cash < 45) return showToast('Need $45 for a hot ration.');
+        state.cash -= 45;
+        state.calories = Math.min(3000, state.calories + 800);
+        updateHUD();
+        showToast('Consumed ration: +800 kcal.');
+        openDialogue(clerk);
+      };
+      actions.appendChild(eatBtn);
+
+      const rentBtn = document.createElement('button');
+      rentBtn.className = 'btn btn-danger';
+      rentBtn.innerHTML = `<span>Settle District Rent Assessment</span><span>-$${effectiveRent}</span>`;
+      rentBtn.onclick = () => {
+        if (prop.owner === 'You') return showToast('You own this parcel—no rent owed.');
+        if (state.cash < effectiveRent) return showToast('Insufficient cash to cover rent!');
+        state.cash -= effectiveRent;
+        updateHUD();
+        showToast(`Paid $${effectiveRent} rent to ${prop.owner}.`);
+        openDialogue(clerk);
+      };
+      actions.appendChild(rentBtn);
+    }
+
+    document.getElementById('dialogue-overlay').style.display = 'flex';
   }
 
   function closeDialogue() {
     dialogueOpen = false;
-    modal.style.display = 'none';
-  }
-  document.getElementById('dlg-btn-close').onclick = closeDialogue;
-
-  // ==========================================
-  // 7. SURVIVAL & ECONOMY TICK SIMULATION
-  // ==========================================
-  function runEconomyTick() {
-    state.tickCount += 1;
-    state.energy = Math.max(0, state.energy - 10);
-
-    // Collect rent from player-owned properties
-    let rentEarned = 0;
-    state.properties.forEach(p => {
-      if (p.owner === state.playerName) {
-        rentEarned += getEffectiveRent(p);
-      }
-    });
-    if (rentEarned > 0) {
-      state.cash += rentEarned;
-    }
-
-    // Compound 5% interest on debt
-    let interest = 0;
-    if (state.debt > 0) {
-      interest = Math.round(state.debt * 0.05);
-      state.debt += interest;
-    }
-
-    updateHUD();
-    showToast(`Tick #${state.tickCount}: +$${rentEarned} Rent | +$${interest} Debt Interest | -10% Energy`);
+    document.getElementById('dialogue-overlay').style.display = 'none';
   }
 
-  // ==========================================
-  // 8. MAIN RENDER & MOVEMENT LOOP
-  // ==========================================
+  // Collision Check
+  function canMoveTo(nextPos) {
+    if (Math.abs(nextPos.x) > 46 || Math.abs(nextPos.z) > 46) return false;
+    const playerBox = new THREE.Box3(
+      new THREE.Vector3(nextPos.x - 0.42, 0.1, nextPos.z - 0.42),
+      new THREE.Vector3(nextPos.x + 0.42, 1.8, nextPos.z + 0.42)
+    );
+    for (const box of colliders) {
+      if (playerBox.intersectsBox(box)) return false;
+    }
+    return true;
+  }
+
+  // Animation Loop
   const clock = new THREE.Clock();
-
   function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(0.05, clock.getDelta());
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
 
     if (!dialogueOpen) {
-      // Keyboard turning (Q / E when not near clerk)
-      if (keys['KeyQ']) yaw += 1.8 * dt;
+      let forward = 0, right = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) forward += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) forward -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) right += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) right -= 1;
 
-      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-      const move = new THREE.Vector3();
+      forward -= joyVec.y;
+      right += joyVec.x;
 
-      if (keys['KeyW'] || keys['ArrowUp']) move.add(forward);
-      if (keys['KeyS'] || keys['ArrowDown']) move.sub(forward);
-      if (keys['KeyD'] || keys['ArrowRight']) move.add(right);
-      if (keys['KeyA'] || keys['ArrowLeft']) move.sub(right);
+      if (forward !== 0 || right !== 0) {
+        const len = Math.hypot(forward, right);
+        if (len > 1) { forward /= len; right /= len; }
+        const speed = 7.2 * dt;
+        const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+        const dx = (-sinY * forward + cosY * right) * speed;
+        const dz = (-cosY * forward - sinY * right) * speed;
 
-      if (move.lengthSq() > 0) {
-        move.normalize().multiplyScalar(8.5 * dt);
-        const nx = playerGroup.position.x + move.x;
-        const nz = playerGroup.position.z + move.z;
-        if (!checkCollision(nx, playerGroup.position.z)) playerGroup.position.x = nx;
-        if (!checkCollision(playerGroup.position.x, nz)) playerGroup.position.z = nz;
-      }
+        const tryX = camera.position.clone(); tryX.x += dx;
+        if (canMoveTo(tryX)) camera.position.x = tryX.x;
 
-      playerGroup.rotation.y = yaw;
-    }
-
-    // Update Camera Position (1st Person vs Over-the-Shoulder 3rd Person)
-    const pPos = playerGroup.position;
-    if (isFirstPerson) {
-      camera.position.set(pPos.x, 1.85, pPos.z);
-      const lookTarget = new THREE.Vector3(
-        pPos.x - Math.sin(yaw) * 10,
-        1.85 + Math.sin(pitch) * 6,
-        pPos.z - Math.cos(yaw) * 10
-      );
-      camera.lookAt(lookTarget);
-    } else {
-      const camDist = 5.2;
-      const camHeight = 3.1 - Math.sin(pitch) * 2.2;
-      const cx = pPos.x + Math.sin(yaw) * camDist;
-      const cz = pPos.z + Math.cos(yaw) * camDist;
-      camera.position.lerp(new THREE.Vector3(cx, camHeight, cz), 0.18);
-      camera.lookAt(pPos.x - Math.sin(yaw) * 2, 1.65, pPos.z - Math.cos(yaw) * 2);
-    }
-
-    // Detect Current Building Zone
-    let currentZone = "Civic Plaza (Outdoors)";
-    for (const b of buildings) {
-      if (pPos.x >= b.minX && pPos.x <= b.maxX && pPos.z >= b.minZ && pPos.z <= b.maxZ) {
-        currentZone = b.name;
-        break;
+        const tryZ = camera.position.clone(); tryZ.z += dz;
+        if (canMoveTo(tryZ)) camera.position.z = tryZ.z;
       }
     }
-    document.getElementById('hud-zone').textContent = currentZone;
 
-    // Check Proximity to Clerks & Make Clerks Look at Player
+    // Check Zone & Nearest Clerk
+    let currentZone = 'Midtown Civic Plaza';
     let nearest = null;
-    let nearestDist = 3.4;
-    for (const c of clerks) {
-      // Billboard nameplate toward camera
-      c.badge.lookAt(camera.position);
+    let bestDist = 4.2;
 
-      const distToPlayer = pPos.distanceTo(c.interactPos);
-      if (distToPlayer < 7.0) {
-        c.npcGroup.lookAt(pPos.x, 0, pPos.z);
+    for (const c of clerks) {
+      if (c.zoneBounds.containsPoint(camera.position)) {
+        currentZone = c.role.split(' • ')[0];
       }
-      if (distToPlayer < nearestDist) {
-        nearestDist = distToPlayer;
+      const dist = camera.position.distanceTo(c.worldPos);
+      if (dist < bestDist) {
+        bestDist = dist;
         nearest = c;
       }
     }
 
+    document.getElementById('hud-zone').textContent = currentZone;
     activeClerk = nearest;
-    const promptEl = document.getElementById('interact-prompt');
+
+    const promptBox = document.getElementById('prompt-box');
     if (activeClerk && !dialogueOpen) {
-      document.getElementById('prompt-text').textContent = `Speak with ${activeClerk.name}`;
-      promptEl.style.display = 'block';
+      promptBox.textContent = `[E] Speak with ${activeClerk.name}`;
+      promptBox.style.display = 'block';
+      mobileBtn.style.display = 'flex';
     } else {
-      promptEl.style.display = 'none';
+      promptBox.style.display = 'none';
+      mobileBtn.style.display = 'none';
     }
 
     renderer.render(scene, camera);
